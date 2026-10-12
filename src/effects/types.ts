@@ -1,13 +1,33 @@
-export type EffectId = 'recolor' | 'scanline' | 'ascii' | 'halftone' | 'glitch';
+export type EffectId = 
+  | 'recolor' 
+  | 'bleach_bypass' 
+  | 'scanline' 
+  | 'ascii' 
+  | 'halftone' 
+  | 'glitch' 
+  | 'edge' 
+  | 'pixel_sort' 
+  | 'zone_grain'
+  | 'dither'
+  | 'mosaic'
+  | 'glass'
+  | 'blur_optical'
+  | 'spatial'
+  | 'paper_receipt'
+  | 'halation'
+  | 'codetail';
 
 export interface EffectParameter {
   id: string;
   label: string;
-  type: 'slider' | 'select' | 'boolean' | 'color';
+  type: 'slider' | 'select' | 'boolean' | 'color' | 'string';
   min?: number;
   max?: number;
   step?: number;
   default: any;
+  /** Unità di riferimento per i parametri slider: 'px' = dimensione in pixel
+   *  dell'immagine. L'engine li scala automaticamente con la risoluzione. */
+  unit?: 'px';
   options?: { label: string; value: string }[];
 }
 

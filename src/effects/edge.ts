@@ -1,0 +1,106 @@
+import { EffectDefinition } from './types';
+
+export const edgeEffect: EffectDefinition = {
+  id: 'edge',
+  name: 'Sobel Edge Detection',
+  description: 'Extract high-contrast structural outlines and contours using Sobel gradient convolution.',
+  category: 'texture',
+  parameters: {
+    threshold: {
+      id: 'threshold',
+      label: 'Edge Threshold',
+      type: 'slider',
+      min: 0,
+      max: 200,
+      step: 1,
+      default: 30
+    },
+    invert: {
+      id: 'invert',
+      label: 'Invert (Dark Edges)',
+      type: 'boolean',
+      default: false
+    },
+    glow: {
+      id: 'glow',
+      label: 'Neon Glow Intensity',
+      type: 'slider',
+      min: 0,
+      max: 10,
+      step: 1,
+      default: 2,
+      unit: 'px'
+    }
+  },
+  apply: (ctx, width, height, params) => {
+    const threshold = Number(params.threshold) || 30;
+    const invert = Boolean(params.invert);
+    const glow = Number(params.glow) || 2;
+
+    const imgData = ctx.getImageData(0, 0, width, height);
+    const src = imgData.data;
+    const output = ctx.createImageData(width, height);
+    const dst = output.data;
+
+    // Convert to grayscale first
+    const gray = new Float32Array(width * height);
+    for (let i = 0; i < src.length; i += 4) {
+      gray[i / 4] = src[i] * 0.299 + src[i + 1] * 0.587 + src[i + 2] * 0.114;
+    }
+
+    // Sobel kernels
+    const gxKernel = [-1, 0, 1, -2, 0, 2, -1, 0, 1];
+    const gyKernel = [-1, -2, -1, 0, 0, 0, 1, 2, 1];
+
+    for (let y = 1; y < height - 1; y++) {
+      for (let x = 1; x < width - 1; x++) {
+        let pixelX = 0;
+        let pixelY = 0;
+
+        for (let ky = -1; ky <= 1; ky++) {
+          for (let kx = -1; kx <= 1; kx++) {
+            const idx = (y + ky) * width + (x + kx);
+            const val = gray[idx];
+            const kIdx = (ky + 1) * 3 + (kx + 1);
+            pixelX += val * gxKernel[kIdx];
+            pixelY += val * gyKernel[kIdx];
+          }
+        }
+
+        let magnitude = Math.sqrt(pixelX * pixelX + pixelY * pixelY);
+        
+        if (magnitude < threshold) {
+          magnitude = invert ? 255 : 0;
+        } else {
+          magnitude = invert ? 0 : Math.min(255, magnitude);
+        }
+
+        const outIdx = (y * width + x) * 4;
+        
+        // Amber / Studio phosphor styling
+        if (invert) {
+          dst[outIdx] = magnitude;     // R
+          dst[outIdx + 1] = magnitude; // G
+          dst[outIdx + 2] = magnitude; // B
+        } else {
+          // Warm amber glow outline
+          dst[outIdx] = 255;           // R
+          dst[outIdx + 1] = Math.floor(magnitude * 0.85); // G
+          dst[outIdx + 2] = 40;        // B
+        }
+        dst[outIdx + 3] = 255;         // Alpha
+      }
+    }
+
+    ctx.putImageData(output, 0, 0);
+
+    // Apply glow effect if requested
+    if (glow > 0) {
+      ctx.save();
+      ctx.filter = `blur(${glow}px)`;
+      ctx.globalCompositeOperation = 'screen';
+      ctx.drawImage(ctx.canvas, 0, 0);
+      ctx.restore();
+    }
+  }
+};

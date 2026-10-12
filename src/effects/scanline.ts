@@ -7,7 +7,9 @@ export const scanlineEffect: EffectDefinition = {
   category: 'texture',
   parameters: {
     intensity: { id: 'intensity', label: 'Scanline Opacity', type: 'slider', min: 0, max: 100, step: 1, default: 35 },
-    spacing: { id: 'spacing', label: 'Line Spacing', type: 'slider', min: 2, max: 12, step: 1, default: 4 },
+    spacing: { id: 'spacing', label: 'Line Spacing', type: 'slider', min: 2, max: 12, step: 1, default: 4,
+      unit: 'px'
+    },
     vignette: { id: 'vignette', label: 'Vignette Darkening', type: 'slider', min: 0, max: 100, step: 1, default: 60 },
   },
   apply: (ctx, width, height, params) => {

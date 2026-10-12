@@ -6,7 +6,9 @@ export const glitchEffect: EffectDefinition = {
   description: 'Chromatic aberration channel splitting and digital slice distortion.',
   category: 'distortion',
   parameters: {
-    amount: { id: 'amount', label: 'RGB Split Offset', type: 'slider', min: 0, max: 30, step: 1, default: 12 },
+    amount: { id: 'amount', label: 'RGB Split Offset', type: 'slider', min: 0, max: 30, step: 1, default: 12,
+      unit: 'px'
+    },
     slices: { id: 'slices', label: 'Noise Slices', type: 'slider', min: 0, max: 20, step: 1, default: 6 },
   },
   apply: (ctx, width, height, params) => {

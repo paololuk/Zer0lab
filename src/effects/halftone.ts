@@ -6,8 +6,12 @@ export const halftoneEffect: EffectDefinition = {
   description: 'Classic newspaper and print dot-screen frequency filter.',
   category: 'texture',
   parameters: {
-    dotSize: { id: 'dotSize', label: 'Max Dot Radius', type: 'slider', min: 2, max: 10, step: 1, default: 4 },
-    frequency: { id: 'frequency', label: 'Grid Spacing', type: 'slider', min: 4, max: 20, step: 1, default: 8 },
+    dotSize: { id: 'dotSize', label: 'Max Dot Radius', type: 'slider', min: 2, max: 10, step: 1, default: 4,
+      unit: 'px'
+    },
+    frequency: { id: 'frequency', label: 'Grid Spacing', type: 'slider', min: 4, max: 20, step: 1, default: 8,
+      unit: 'px'
+    },
   },
   apply: (ctx, width, height, params) => {
     const dotSize = params.dotSize;
