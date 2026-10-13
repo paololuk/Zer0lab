@@ -1,0 +1,115 @@
+// ---------------------------------------------------------------------------
+// Banco di prova PARITÀ GPU vs Canvas2D (solo sviluppo)
+// ---------------------------------------------------------------------------
+// Rende lo STESSO stack con i due backend e confronta i pixel + i tempi.
+// Va aperto nel browser vero (con WebGL):  http://localhost:5173/gpu-test.html
+// Rimanda il risultato al server di telemetria locale (se attivo).
+// ---------------------------------------------------------------------------
+
+import { renderStack, gpuAvailable, lastGpuError, type RenderStats } from './engine';
+import { effectsRegistry } from './effects/registry';
+import type { LayerSpec } from './engine';
+
+const DEV_OFF = {
+  enabled: false, exposure: 0, contrast: 0, brightness: 0,
+  highlights: 0, shadows: 0, rotation: 0, curve: 'linear',
+};
+
+function makeSource(w: number, h: number): Promise<HTMLImageElement> {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const x = c.getContext('2d')!;
+  const im = x.createImageData(w, h);
+  const d = im.data;
+  let s = 12345;
+  for (let i = 0; i < d.length; i += 4) {
+    const p = i >> 2, px = p % w, py = (p / w) | 0;
+    d[i] = (px * 255 / w) | 0;
+    d[i + 1] = (py * 255 / h) | 0;
+    s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
+    d[i + 2] = (s >>> 16) & 255;
+    d[i + 3] = 255;
+  }
+  x.putImageData(im, 0, 0);
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = rej;
+    img.src = c.toDataURL();
+  });
+}
+
+function pixels(canvas: HTMLCanvasElement): Uint8ClampedArray {
+  return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+}
+
+function meanAbsDiff(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
+  let sum = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    sum += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+  }
+  return sum / (a.length / 4 * 3);
+}
+
+const CASES: { name: string; stack: LayerSpec[] }[] = [
+  { name: 'bleach_bypass (1 layer, normal)', stack: [
+    { effectId: 'bleach_bypass', enabled: true, blendMode: 'normal', opacity: 1, params: { amount: 80, contrast: 1.5, vignette: 35 } },
+  ] },
+  { name: 'scanline (1 layer, multiply)', stack: [
+    { effectId: 'scanline', enabled: true, blendMode: 'multiply', opacity: 0.9, params: { intensity: 45, spacing: 4, vignette: 70 } },
+  ] },
+  { name: 'bleach + scanline (2 layer)', stack: [
+    { effectId: 'bleach_bypass', enabled: true, blendMode: 'normal', opacity: 1, params: { amount: 60, contrast: 1.4, vignette: 20 } },
+    { effectId: 'scanline', enabled: true, blendMode: 'multiply', opacity: 1, params: { intensity: 50, spacing: 3, vignette: 50 } },
+  ] },
+];
+
+async function timeBest(backend: 'canvas' | 'gpu', source: HTMLImageElement, stack: LayerSpec[], reps: number): Promise<{ ms: number; stats: RenderStats }> {
+  const canvas = document.createElement('canvas');
+  let best = Infinity, last!: RenderStats;
+  for (let i = 0; i < reps; i++) {
+    last = renderStack(canvas, { source, stack, dev: DEV_OFF, scale: 1, backend });
+    best = Math.min(best, last.ms);
+  }
+  return { ms: best, stats: last };
+}
+
+export async function runParityTest(reportUrl = 'http://127.0.0.1:8777/report') {
+  const report: any = { gpuAvailable: gpuAvailable(), ua: navigator.userAgent, size: '1200x800', cases: [] };
+  try {
+    const w = 1200, h = 800;
+    const source = await makeSource(w, h);
+    for (const c of CASES) {
+      const cpu = await timeBest('canvas', source, c.stack, 3);
+      const gpu = await timeBest('gpu', source, c.stack, 5);
+
+      const cpuCanvas = document.createElement('canvas');
+      renderStack(cpuCanvas, { source, stack: c.stack, dev: DEV_OFF, scale: 1, backend: 'canvas' });
+      const gpuCanvas = document.createElement('canvas');
+      renderStack(gpuCanvas, { source, stack: c.stack, dev: DEV_OFF, scale: 1, backend: 'gpu' });
+
+      report.cases.push({
+        name: c.name,
+        cpuMs: +cpu.ms.toFixed(1),
+        gpuMs: +gpu.ms.toFixed(1),
+        speedup: gpu.ms > 0 ? +(cpu.ms / gpu.ms).toFixed(1) : null,
+        backendUsed: gpu.stats.backend,
+        diff: +meanAbsDiff(pixels(cpuCanvas), pixels(gpuCanvas)).toFixed(3),
+      });
+    }
+    report.lastGpuError = lastGpuError();
+    report.ok = true;
+  } catch (e) {
+    report.ok = false;
+    report.error = String(e);
+  }
+
+  const el = document.getElementById('out');
+  if (el) el.textContent = JSON.stringify(report, null, 2);  try {
+    await fetch(reportUrl, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(report) });
+  } catch {}
+  return report;
+}
+
+// Auto-avvio.
+runParityTest();

@@ -2,6 +2,8 @@ import { effectsRegistry } from './effects/registry';
 import type { EffectDefinition, EffectParameter } from './effects/types';
 import { embedSecret, type SecretPayload } from './lib/steganography';
 import { getScratch } from './lib/scratch';
+import { ShaderSurface, type GpuLayer } from './render/ShaderSurface';
+import { GPU_EFFECTS, BLEND_INDEX } from './render/shaders';
 
 /* ------------------------------------------------------------------ */
 /* Tipi                                                                */
@@ -39,6 +41,12 @@ export interface RenderOptions {
   scale?: number;
   /** Se presente, il payload viene re-iniettato in coda alla pipeline. */
   embed?: SecretPayload | null;
+  /**
+   * 'auto' (default): usa la GPU se TUTTO lo stack è supportato, altrimenti
+   * Canvas2D. 'canvas': forza il percorso classico. 'gpu': forza la GPU
+   * (con ripiego su Canvas2D se WebGL2 o lo stack non sono supportati).
+   */
+  backend?: 'auto' | 'canvas' | 'gpu';
 }
 
 export interface RenderStats {
@@ -47,6 +55,8 @@ export interface RenderStats {
   height: number;
   layers: number;
   ms: number;
+  /** Quale backend ha effettivamente disegnato il frame. */
+  backend: 'gpu' | 'canvas';
 }
 
 /** Limite prudenziale lato browser: Chrome desktop 16384px, Safari storicamente ~4096. */
@@ -211,11 +221,158 @@ function applyAdjustments(
 
 const clamp01 = (n: number) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 1);
 
+/* ------------------------------------------------------------------ */
+/* Ponte shader (GPU) — backend WebGL2 per lo stack                    */
+/* ------------------------------------------------------------------ */
+
+let _surface: ShaderSurface | null = null;
+let _surfaceTried = false;
+let _lastGpuError: string | null = null;
+
+/** Crea (una sola volta) il backend GPU. null se WebGL2 non è disponibile. */
+function getSurface(): ShaderSurface | null {
+  if (!_surfaceTried) {
+    _surfaceTried = true;
+    try {
+      _surface = ShaderSurface.isSupported() ? new ShaderSurface() : null;
+    } catch {
+      _surface = null;
+    }
+  }
+  return _surface;
+}
+
+/** True se in questo browser la GPU è utilizzabile. */
+export function gpuAvailable(): boolean {
+  return getSurface() !== null;
+}
+
+/** Ultimo errore del percorso GPU (per diagnostica), o null. */
+export function lastGpuError(): string | null {
+  return _lastGpuError;
+}
+
 /**
- * Renderizza base + adjustments + stack su `target`.
- * `scale` è l'unica cosa che distingue anteprima ed export.
+ * Un layer è eseguibile su GPU se l'effetto ha uno shader in GPU_EFFECTS,
+ * il blend mode è supportato e tutti i suoi parametri sono slider (uniform float).
+ */
+function canRunOnGpu(stack: LayerSpec[]): boolean {
+  let any = false;
+  for (const layer of stack) {
+    if (!layer.enabled) continue;
+    any = true;
+    const def = effectsRegistry[layer.effectId];
+    if (!def || !GPU_EFFECTS[layer.effectId]) return false;
+    if (!(layer.blendMode in BLEND_INDEX)) return false;
+    for (const p of Object.values(def.parameters)) {
+      if (p.type !== 'slider') return false;
+    }
+  }
+  return any;
+}
+
+function renderStackGpu(
+  target: HTMLCanvasElement,
+  opts: RenderOptions,
+  scale: number,
+  surface: ShaderSurface,
+): RenderStats {
+  const t0 = performance.now();
+  const { dev } = opts;
+
+  const w = Math.max(1, Math.round(opts.source.width * scale));
+  const h = Math.max(1, Math.round(opts.source.height * scale));
+  const rotated = dev.rotation === 90 || dev.rotation === 270;
+  const cw = rotated ? h : w;
+  const ch = rotated ? w : h;
+
+  // Base + adjustments restano su Canvas2D (un solo passaggio); poi tutto lo
+  // stack dei layer gira sulla GPU.
+  const base = getScratch(10, cw, ch);
+  const bctx = base.ctx;
+  bctx.setTransform(1, 0, 0, 1, 0, 0);
+  bctx.globalAlpha = 1;
+  bctx.globalCompositeOperation = 'source-over';
+  bctx.filter = 'none';
+  bctx.clearRect(0, 0, cw, ch);
+  bctx.save();
+  bctx.translate(cw / 2, ch / 2);
+  bctx.rotate((dev.rotation * Math.PI) / 180);
+  bctx.imageSmoothingEnabled = true;
+  bctx.imageSmoothingQuality = 'high';
+  bctx.drawImage(opts.source, -w / 2, -h / 2, w, h);
+  bctx.restore();
+  if (dev.enabled) applyAdjustments(bctx, cw, ch, dev);
+
+  // Compila (una volta) i programmi GPU e prepara i layer.
+  const layers: GpuLayer[] = [];
+  for (const layer of opts.stack) {
+    if (!layer.enabled) continue;
+    const def = effectsRegistry[layer.effectId];
+    surface.compileEffect(layer.effectId, Object.keys(def.parameters));
+    layers.push({
+      id: layer.effectId,
+      params: resolveParams(def, layer.params, scale),
+      blend: layer.blendMode,
+      opacity: clamp01(layer.opacity ?? 1),
+    });
+  }
+
+  surface.renderStack(base.canvas, layers, cw, ch);
+  surface.present(cw, ch);
+
+  // Il canvas di destinazione resta 2D (serve a istogramma ed export).
+  const ctx = target.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('Canvas 2D non disponibile');
+  if (target.width !== cw || target.height !== ch) {
+    target.width = cw;
+    target.height = ch;
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.filter = 'none';
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.drawImage(surface.canvas, 0, 0);
+
+  if (opts.embed) {
+    try {
+      embedSecret(ctx, cw, ch, opts.embed);
+    } catch (e) {
+      console.error('[zer0lab] embedding LSB fallito:', e);
+    }
+  }
+
+  return { scale, width: cw, height: ch, layers: layers.length, ms: performance.now() - t0, backend: 'gpu' };
+}
+
+/**
+ * Dispatcher pubblico: prova la GPU (se lo stack è supportato), altrimenti
+ * ripiega su Canvas2D senza mai fallire.
  */
 export function renderStack(target: HTMLCanvasElement, opts: RenderOptions): RenderStats {
+  const scale = opts.scale ?? 1;
+  const surface = (opts.backend ?? 'auto') === 'canvas' ? null : getSurface();
+  if (surface && canRunOnGpu(opts.stack)) {
+    try {
+      return renderStackGpu(target, opts, scale, surface);
+    } catch (err) {
+      _lastGpuError = String((err as Error)?.message ?? err);
+      console.error('[zer0lab] GPU non disponibile per questo stack, ripiego su Canvas2D:', err);
+    }
+  }
+  return renderStackCpu(target, opts);
+}
+
+/* ------------------------------------------------------------------ */
+/* Pipeline Canvas2D (percorso classico / fallback)                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Renderizza base + adjustments + stack su `target` con Canvas2D.
+ * `scale` è l'unica cosa che distingue anteprima ed export.
+ */
+function renderStackCpu(target: HTMLCanvasElement, opts: RenderOptions): RenderStats {
   const t0 = performance.now();
   const ctx = target.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new Error('Canvas 2D non disponibile');
@@ -292,7 +449,7 @@ export function renderStack(target: HTMLCanvasElement, opts: RenderOptions): Ren
     }
   }
 
-  return { scale, width: cw, height: ch, layers, ms: performance.now() - t0 };
+  return { scale, width: cw, height: ch, layers, ms: performance.now() - t0, backend: 'canvas' };
 }
 
 /* ------------------------------------------------------------------ */

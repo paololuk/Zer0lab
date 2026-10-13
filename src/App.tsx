@@ -180,6 +180,14 @@ export default function App() {
   const [exportQuality, setExportQuality] = useState<number>(92);
   
   const [zoomLevel, setZoomLevel] = useState<number>(100);
+  const [devExposure, setDevExposure] = useState<number>(0);
+  const [devBrightness, setDevBrightness] = useState<number>(0);
+  const [devContrast, setDevContrast] = useState<number>(0);
+  const [devHighlights, setDevHighlights] = useState<number>(0);
+  const [devShadows, setDevShadows] = useState<number>(0);
+  const [devRotation, setDevRotation] = useState<number>(0);
+  const [devCurve, setDevCurve] = useState<string>('linear');
+  const [devEnabled, setDevEnabled] = useState<boolean>(true);
   const dev: DevState = useMemo(() => ({
     enabled: devEnabled,
     exposure: devExposure,
@@ -202,13 +210,6 @@ export default function App() {
   }, [originalImage]);
 
 
-  const [devBrightness, setDevBrightness] = useState<number>(0);
-  const [devContrast, setDevContrast] = useState<number>(0);
-  const [devHighlights, setDevHighlights] = useState<number>(0);
-  const [devShadows, setDevShadows] = useState<number>(0);
-  const [devRotation, setDevRotation] = useState<number>(0);
-  const [devCurve, setDevCurve] = useState<string>('linear');
-  const [devEnabled, setDevEnabled] = useState<boolean>(true);
   const [histogramData, setHistogramData] = useState<{r: number[], g: number[], b: number[]} | null>(null);
   const [vaultNotice, setVaultNotice] = useState<{ type: 'success' | 'warning' | 'error'; message: string } | null>(null);
   const [panOffset, setPanOffset] = useState<{ x: number, y: number }>({ x: 0, y: 0 });
@@ -254,7 +255,7 @@ export default function App() {
     });
 
     if (import.meta.env.DEV) {
-      console.debug(`[preview] ${stats.width}×${stats.height} · ${stats.layers} layer · ${stats.ms.toFixed(0)} ms`);
+      console.debug(`[preview] ${stats.width}×${stats.height} · ${stats.layers} layer · ${stats.ms.toFixed(0)} ms · ${stats.backend}`);
     }
 
     setHistogramData(computeHistogram(canvas));
