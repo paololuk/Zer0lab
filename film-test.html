@@ -20,7 +20,7 @@
         const img = new Image();
         img.onload = () => render(img, mod);
         img.onerror = () => { document.body.innerHTML += '<p>immagine non caricata</p>'; };
-        img.src = '/default_cat.jpg';
+        img.src = '/test_ref.jpg';
       })
       .catch((e) => { document.body.innerHTML += '<pre>errore import: ' + e + '</pre>'; });
 

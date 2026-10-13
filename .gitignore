@@ -1,3 +1,7 @@
 node_modules/
 .DS_Store
 *.log
+
+# Immagini di test locali (non committare: copyright)
+public/test_ref.jpg
+public/test_*.jpg
