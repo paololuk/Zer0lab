@@ -15,6 +15,7 @@ export type EffectId =
   | 'spatial'
   | 'paper_receipt'
   | 'halation'
+  | 'film_stock'
   | 'codetail';
 
 export interface EffectParameter {

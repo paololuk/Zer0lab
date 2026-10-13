@@ -14,6 +14,7 @@ import { paperReceiptEffect } from './paper_receipt';
 import { halationEffect } from './halation';
 import { pixelSortEffect } from './pixel_sort';
 import { zoneGrainEffect } from './zone_grain';
+import { filmStockEffect } from './film_stock';
 import { codetailEffect } from './codetail';
 import { bleachBypassEffect } from './bleach_bypass';
 
@@ -33,5 +34,6 @@ export const effectsRegistry: Record<string, EffectDefinition> = {
   paper_receipt: paperReceiptEffect,
   halation: halationEffect,
   pixel_sort: pixelSortEffect,
-  zone_grain: zoneGrainEffect
+  zone_grain: zoneGrainEffect,
+  film_stock: filmStockEffect
 };

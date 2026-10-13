@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <title>Zer0lab — Film Stock (foglio di contatto)</title>
+  <style>
+    body { background:#0c0a09; color:#e7e5e4; font:13px ui-monospace,Menlo,monospace; padding:12px; }
+    h2 { color:#f59e0b; margin:0 0 8px; }
+    small { color:#78716c; }
+    canvas { max-width:100%; border:1px solid #292524; }
+  </style>
+</head>
+<body>
+  <h2>Zer0lab — Film Stock · foglio di contatto (15 profili)</h2>
+  <small>sorgente: il gatto di default · poi tabella di patch di colori noti</small>
+  <div id="sheet"></div>
+  <script type="module">
+    import('/src/effects/film_stock.ts?t=' + Date.now())
+      .then((mod) => {
+        const img = new Image();
+        img.onload = () => render(img, mod);
+        img.onerror = () => { document.body.innerHTML += '<p>immagine non caricata</p>'; };
+        img.src = '/default_cat.jpg';
+      })
+      .catch((e) => { document.body.innerHTML += '<pre>errore import: ' + e + '</pre>'; });
+
+    // Patch di colori NOTI (sRGB 0..1): pelle, cielo, vegetazione, grigi, primari.
+    const PATCHES = [
+      ['pelle chiara', [0.94, 0.80, 0.72]], ['pelle media', [0.78, 0.60, 0.50]],
+      ['cielo', [0.45, 0.62, 0.85]], ['vegetazione', [0.35, 0.45, 0.25]],
+      ['grigio 18%', [0.18, 0.18, 0.18]], ['grigio 50%', [0.50, 0.50, 0.50]],
+      ['bianco', [0.95, 0.95, 0.95]], ['nero', [0.05, 0.05, 0.05]],
+      ['rosso', [0.80, 0.15, 0.15]], ['arancio', [0.90, 0.55, 0.15]],
+      ['giallo', [0.90, 0.85, 0.20]], ['verde', [0.20, 0.60, 0.30]],
+      ['blu', [0.20, 0.35, 0.80]], ['magenta', [0.75, 0.20, 0.60]],
+    ];
+
+    function render(img, mod) {
+      const { FILM_PROFILES, applyFilmProfile } = mod;
+      const tw = 240, th = 360, cols = 4, pad = 22;
+      const items = [{ name: 'ORIGINALE', params: null }, ...FILM_PROFILES.map(p => ({ name: p.name, params: p.params }))];
+      const catRows = Math.ceil(items.length / cols);
+      const catH = catRows * (th + pad);
+
+      const sq = 26, patchRows = items.length, chartH = patchRows * (sq + 4) + 8;
+      const chartW = PATCHES.length * (sq + 2) + 150;
+
+      const c = document.createElement('canvas');
+      c.width = Math.max(cols * tw, chartW);
+      c.height = catH + chartH + 20;
+      const x = c.getContext('2d');
+      x.fillStyle = '#111'; x.fillRect(0, 0, c.width, c.height);
+
+      // --- A) griglia col gatto ---
+      items.forEach((it, i) => {
+        const cx = (i % cols) * tw, cy = Math.floor(i / cols) * (th + pad);
+        x.drawImage(img, cx, cy, tw, th);
+        if (it.params) {
+          const id = x.getImageData(cx, cy, tw, th); const d = id.data;
+          for (let k = 0; k < d.length; k += 4) {
+            const o = applyFilmProfile([d[k] / 255, d[k + 1] / 255, d[k + 2] / 255], it.params);
+            d[k] = o[0] * 255; d[k + 1] = o[1] * 255; d[k + 2] = o[2] * 255;
+          }
+          x.putImageData(id, cx, cy);
+        }
+        x.fillStyle = '#f59e0b'; x.font = '13px ui-monospace,Menlo,monospace';
+        x.fillText(i + '  ' + it.name, cx + 6, cy + th + 15);
+      });
+
+      // --- B) tabella di patch (colori noti) ---
+      const chartY = catH + 20;
+      items.forEach((it, r) => {
+        const y0 = chartY + r * (sq + 4);
+        x.fillStyle = '#f59e0b'; x.font = '12px ui-monospace,Menlo,monospace';
+        x.fillText(it.name, 6, y0 + sq - 8);
+        PATCHES.forEach((pg, ci) => {
+          let rgb = pg[1];
+          if (it.params) rgb = applyFilmProfile(pg[1], it.params);
+          const px = 150 + ci * (sq + 2);
+          x.fillStyle = 'rgb(' + Math.round(rgb[0] * 255) + ',' + Math.round(rgb[1] * 255) + ',' + Math.round(rgb[2] * 255) + ')';
+          x.fillRect(px, y0, sq, sq);
+          x.strokeStyle = '#292524'; x.strokeRect(px + 0.5, y0 + 0.5, sq, sq);
+        });
+      });
+      // intestazione patch
+      x.fillStyle = '#78716c'; x.font = '11px ui-monospace,Menlo,monospace';
+      PATCHES.forEach((pg, ci) => x.fillText(pg[0].split(' ')[0], 150 + ci * (sq + 2), chartY - 6));
+
+      const holder = document.getElementById('sheet');
+      holder.innerHTML = '';
+      holder.appendChild(c);
+      window.__contactSheet = c;
+      try {
+        fetch('http://127.0.0.1:8777/png', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: c.toDataURL('image/png') });
+      } catch (e) {}
+    }
+  </script>
+</body>
+</html>
