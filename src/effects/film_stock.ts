@@ -83,20 +83,20 @@ const P = (
 /** I 15 profili (bozza d'autore — da rifinire a occhio). */
 export const FILM_PROFILES: FilmProfile[] = [
   // --- Negativi colore ---
-  { id: 'ambra400', name: 'Ambra 400', family: 'Negativi', params: P(0.02, 1.02, 0.98, 1.05, 0.25, 0.00, 1.00, [1.04, 0.98, 0.92], [1.03, 1.00, 0.96]) },
+  { id: 'ambra400', name: 'Ambra 400', family: 'Negativi', params: P(0.02, 1.04, 0.98, 1.15, 0.45, 0.00, 1.15, [1.10, 0.95, 0.82], [1.08, 1.00, 0.90]) },
   { id: 'verde400h', name: 'Verde 400H', family: 'Negativi', params: P(0.03, 1.00, 1.00, 0.98, -0.15, 0.12, 0.95, [0.96, 1.02, 1.02], [1.00, 1.02, 1.00]) },
   { id: 'rosso100', name: 'Rosso 100', family: 'Negativi', params: P(0.00, 1.02, 1.00, 1.20, 0.10, -0.03, 1.30, [1.02, 0.99, 0.99], [1.02, 1.00, 1.00]) },
-  { id: 'ambra160', name: 'Ambra 160', family: 'Negativi', params: P(0.01, 1.00, 1.00, 1.00, 0.12, 0.00, 1.00, [1.02, 1.00, 0.97], [1.01, 1.00, 0.99]) },
-  { id: 'cine800t', name: 'Cine Tungsteno 800', family: 'Negativi', params: P(0.02, 1.00, 0.96, 1.08, 0.18, -0.05, 1.05, [0.94, 1.00, 1.08], [1.05, 0.99, 0.94]) },
+  { id: 'ambra160', name: 'Ambra 160', family: 'Negativi', params: P(0.01, 1.02, 1.00, 1.07, 0.28, 0.00, 1.10, [1.05, 1.00, 0.93], [1.03, 1.00, 0.97]) },
+  { id: 'cine800t', name: 'Cine Tungsteno 800', family: 'Negativi', params: P(0.02, 1.00, 0.96, 1.08, -0.12, -0.05, 1.05, [0.90, 1.00, 1.10], [1.06, 0.99, 0.92]) },
   { id: 'cine250d', name: 'Cine Luce 250', family: 'Negativi', params: P(0.01, 1.00, 1.00, 1.05, 0.06, 0.00, 1.05, [1.00, 1.00, 1.02], [1.02, 1.00, 0.99]) },
   // --- Diapositive ---
-  { id: 'diacromo64', name: 'Dia Cromo 64', family: 'Diapositive', params: P(0.00, 1.00, 1.05, 1.30, 0.05, 0.00, 1.45, [1.00, 0.98, 1.00], [1.03, 1.00, 1.00]) },
-  { id: 'dianeutra100', name: 'Dia Neutra 100', family: 'Diapositive', params: P(0.00, 1.00, 1.00, 1.02, 0.00, 0.00, 1.05, [1.00, 1.00, 1.00], [1.00, 1.00, 1.00]) },
+  { id: 'diacromo64', name: 'Dia Cromo 64', family: 'Diapositive', params: P(0.00, 1.00, 1.05, 1.22, 0.05, 0.00, 1.30, [1.00, 0.98, 1.00], [1.03, 1.00, 1.00]) },
+  { id: 'dianeutra100', name: 'Dia Neutra 100', family: 'Diapositive', params: P(0.00, 1.03, 1.00, 1.12, 0.00, 0.00, 1.22, [1.00, 1.00, 1.00], [1.00, 1.00, 1.00]) },
   // --- Speciali / epoche ---
   { id: 'scaduta90', name: 'Scaduta 90', family: 'Speciali', params: P(0.10, 0.98, 1.08, 0.85, -0.05, 0.15, 0.80, [1.00, 1.02, 0.90], [1.02, 1.03, 0.92]) },
   { id: 'xpro200', name: 'X-Pro 200', family: 'Speciali', params: P(0.03, 1.02, 1.02, 1.35, -0.05, 0.20, 1.30, [0.90, 1.05, 1.10], [1.12, 1.05, 0.90]) },
   { id: 'redscale100', name: 'Redscale 100', family: 'Speciali', params: P(0.02, 1.00, 1.00, 1.05, 0.80, 0.05, 1.10, [1.15, 0.90, 0.75], [1.20, 0.95, 0.70]) },
-  { id: 'istantanea', name: 'Istantanea', family: 'Speciali', params: P(0.07, 1.00, 1.05, 0.90, -0.02, 0.00, 1.00, [0.95, 1.00, 1.08], [1.04, 1.01, 0.95]) },
+  { id: 'istantanea', name: 'Istantanea', family: 'Speciali', params: P(0.09, 1.00, 1.05, 0.92, -0.02, 0.00, 1.10, [0.85, 0.96, 1.18], [1.12, 1.03, 0.88]) },
   // --- Bianco e nero ---
   { id: 'bn400', name: 'B/N 400', family: 'Bianco e nero', params: P(0.00, 1.00, 1.00, 1.15, 0.00, 0.00, 0.00, [1.00, 1.00, 1.00], [1.00, 1.00, 1.00]) },
   // --- Processi alternativi ---
