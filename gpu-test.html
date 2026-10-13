@@ -11,6 +11,11 @@
 <body>
   <h2>Zer0lab — parità GPU vs Canvas2D (effetti reali)</h2>
   <pre id="out">running…</pre>
-  <script type="module" src="/src/gpuparity.ts"></script>
+  <script type="module">
+    // Cache-buster: import dinamico così il browser NON riusa un modulo vecchio.
+    import('/src/gpuparity.ts?t=' + Date.now()).catch((e) => {
+      document.getElementById('out').textContent = 'errore import: ' + e;
+    });
+  </script>
 </body>
 </html>

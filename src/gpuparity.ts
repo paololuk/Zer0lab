@@ -68,6 +68,15 @@ const CASES: { name: string; stack: LayerSpec[] }[] = [
   { name: 'spatial pinch (1 layer, normal)', stack: [
     { effectId: 'spatial', enabled: true, blendMode: 'normal', opacity: 1, params: { warpType: 'pinch', amount: 40, frequency: 10 } },
   ] },
+  { name: 'edge sobel (1 layer, normal)', stack: [
+    { effectId: 'edge', enabled: true, blendMode: 'normal', opacity: 1, params: { threshold: 30, invert: false, glow: 2 } },
+  ] },
+  { name: 'edge sobel invert (1 layer, normal)', stack: [
+    { effectId: 'edge', enabled: true, blendMode: 'normal', opacity: 1, params: { threshold: 40, invert: true, glow: 0 } },
+  ] },
+  { name: 'halation (1 layer, screen)', stack: [
+    { effectId: 'halation', enabled: true, blendMode: 'screen', opacity: 1, params: { threshold: 200, radius: 8, intensity: 1.0, tint: 'classic' } },
+  ] },
 ];
 
 async function timeBest(backend: 'canvas' | 'gpu', source: HTMLImageElement, stack: LayerSpec[], reps: number): Promise<{ ms: number; stats: RenderStats }> {

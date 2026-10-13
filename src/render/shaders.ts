@@ -1,12 +1,13 @@
 // ---------------------------------------------------------------------------
 // Zer0lab Vol.1 — Ponte shader: definizioni GPU degli effetti
 // ---------------------------------------------------------------------------
-// Ogni effetto portato su GPU dichiara solo il corpo del `main()` GLSL (come il
-// formato Zer0Shader di Vol.2: "niente boilerplate WebGL nel modulo").
-// Uniform convenute dal motore:
-//   sampler2D u_img   → l'immagine d'ingresso (il risultato del layer precedente)
+// Ogni effetto è una CATENA di passate (`passes`). Ogni passata è solo il corpo
+// del `main()` GLSL (come il formato Zer0Shader di Vol.2: niente boilerplate).
+// Uniform convenute dal motore, disponibili in ogni passata:
+//   sampler2D u_img   → l'uscita della passata PRECEDENTE (o il layer in ingresso)
+//   sampler2D u_src   → il layer in ingresso (sempre, per confronti/fusioni)
 //   vec2      resolution → dimensioni in pixel della render corrente
-//   float     u_<id>  → una per parametro dichiarato nell'EffectDefinition
+//   <tipo>    u_<id>  → una per parametro dichiarato nell'EffectDefinition
 // L'output si assegna a `fragColor`.
 // ---------------------------------------------------------------------------
 
@@ -81,18 +82,26 @@ export const BLEND_INDEX: Record<string, number> = {
 
 export interface GpuEffect {
   id: string;
-  fragment: string;
+  /** Catena di passate (corpo del main GLSL). Con `u_img` = uscita precedente. */
+  passes: string[];
 }
 
-/* ------------------------------------------------------------------ */
-/* Effetti portati (per ora: 2, deterministici, solo parametri slider)  */
-/* ------------------------------------------------------------------ */
+/**
+ * Helper GLSL riusabile: campiona il colore di un pixel in coordinate
+ * "dall'alto" (px, py) con arrotondamento ai texel esatti (come il Canvas2D).
+ */
+const SAMPLE_TOP = /* glsl */ `
+vec3 texTop(sampler2D t, vec2 p) {
+  vec2 r = clamp(floor(p + 0.5), vec2(0.0), resolution - 1.0);
+  return texture(t, vec2((r.x + 0.5) / resolution.x, 1.0 - (r.y + 0.5) / resolution.y)).rgb;
+}
+`;
 
 export const GPU_EFFECTS: Record<string, GpuEffect> = {
-  // Port fedele di effects/bleach_bypass.ts (stessa identica matematica).
+  // Port fedele di effects/bleach_bypass.ts.
   bleach_bypass: {
     id: 'bleach_bypass',
-    fragment: /* glsl */ `
+    passes: [/* glsl */ `
 void main() {
   vec3 c = texture(u_img, vUv).rgb * 255.0;
 
@@ -101,8 +110,7 @@ void main() {
   float vignette = u_vignette / 100.0;
 
   float luma = dot(c, vec3(0.299, 0.587, 0.114));
-  float bw = (luma - 128.0) * contrast + 128.0;
-  bw = clamp(bw, 0.0, 255.0);
+  float bw = clamp((luma - 128.0) * contrast + 128.0, 0.0, 255.0);
 
   vec3 br;
   br.r = bw < 128.0 ? (2.0*bw*c.r)/255.0 : 255.0 - (2.0*(255.0-bw)*(255.0-c.r))/255.0;
@@ -115,49 +123,41 @@ void main() {
   if (vignette > 0.0) {
     vec2 d = vUv * resolution - resolution * 0.5;
     float maxDist = length(resolution * 0.5);
-    float factor = 1.0 - (length(d) / maxDist) * vignette * 0.7;
-    br *= factor;
+    br *= 1.0 - (length(d) / maxDist) * vignette * 0.7;
   }
 
-  vec3 outc = mix(c, br, amount);
-  fragColor = vec4(clamp(outc / 255.0, 0.0, 1.0), 1.0);
-}`,
+  fragColor = vec4(clamp(mix(c, br, amount) / 255.0, 0.0, 1.0), 1.0);
+}`],
   },
 
-  // Port fedele di effects/scanline.ts (scanline + vignette radiale).
+  // Port fedele di effects/scanline.ts.
   scanline: {
     id: 'scanline',
-    fragment: /* glsl */ `
+    passes: [/* glsl */ `
 void main() {
   vec3 c = texture(u_img, vUv).rgb;
-
-  // vUv.y parte dal BASSO: la riga "dall'alto" (come il Canvas2D) è (1-vUv.y).
-  float row = (1.0 - vUv.y) * resolution.y;
+  float row = (1.0 - vUv.y) * resolution.y;   // vUv.y parte dal basso
   float a = (u_intensity / 100.0) * 0.5;
   float on = mod(floor(row), max(u_spacing, 1.0)) < 1.0 ? 1.0 : 0.0;
   c *= (1.0 - a * on);
 
-  // Vignette: gradiente radiale tra r0 e r1 (simmetrico rispetto al centro).
   float vig = u_vignette / 100.0;
   if (vig > 0.0) {
     vec2 px = vUv * resolution;
     float r0 = min(resolution.x, resolution.y) * 0.3;
     float r1 = max(resolution.x, resolution.y) * 0.75;
-    float d = length(px - resolution * 0.5);
-    float t = clamp((d - r0) / (r1 - r0), 0.0, 1.0);
+    float t = clamp((length(px - resolution * 0.5) - r0) / (r1 - r0), 0.0, 1.0);
     c *= (1.0 - t * vig);
   }
-
   fragColor = vec4(c, 1.0);
-}`,
+}`],
   },
 
   // Port fedele di effects/spatial.ts (pinch / dichotomic / wave).
   spatial: {
     id: 'spatial',
-    fragment: /* glsl */ `
+    passes: [/* glsl */ `
 void main() {
-  // coordinate del pixel "dall'alto" (vUv.y parte dal basso)
   float x = vUv.x * resolution.x;
   float y = (1.0 - vUv.y) * resolution.y;
   vec2 src = vec2(x, y);
@@ -182,12 +182,114 @@ void main() {
     src = vec2(x + wave, y);
   }
 
-  // Campionamento ai texel ESATTI, come Math.round del Canvas2D (poi clamp).
-  vec2 r = floor(src + 0.5);
-  r = clamp(r, vec2(0.0), resolution - 1.0);
+  vec2 r = clamp(floor(src + 0.5), vec2(0.0), resolution - 1.0);
   vec2 uv = vec2((r.x + 0.5) / resolution.x, 1.0 - (r.y + 0.5) / resolution.y);
   fragColor = vec4(texture(u_img, uv).rgb, 1.0);
+}`],
+  },
+
+  // Port fedele di effects/edge.ts: passata 1 = Sobel; passata 2 = glow (screen).
+  edge: {
+    id: 'edge',
+    passes: [
+      SAMPLE_TOP + /* glsl */ `
+float grayTop(vec2 p) {
+  return dot(texTop(u_img, p), vec3(0.299, 0.587, 0.114));
+}
+void main() {
+  float x = vUv.x * resolution.x;
+  float y = (1.0 - vUv.y) * resolution.y;
+  float gx = -1.0*grayTop(vec2(x-1.0,y-1.0)) + 1.0*grayTop(vec2(x+1.0,y-1.0))
+           - 2.0*grayTop(vec2(x-1.0,y  )) + 2.0*grayTop(vec2(x+1.0,y  ))
+           - 1.0*grayTop(vec2(x-1.0,y+1.0)) + 1.0*grayTop(vec2(x+1.0,y+1.0));
+  float gy = -1.0*grayTop(vec2(x-1.0,y-1.0)) - 2.0*grayTop(vec2(x,y-1.0)) - 1.0*grayTop(vec2(x+1.0,y-1.0))
+           + 1.0*grayTop(vec2(x-1.0,y+1.0)) + 2.0*grayTop(vec2(x,y+1.0)) + 1.0*grayTop(vec2(x+1.0,y+1.0));
+  float mag = sqrt(gx*gx + gy*gy);
+  float th = u_threshold;
+  bool inv = u_invert > 0.5;
+  float v = (mag < th) ? (inv ? 255.0 : 0.0) : (inv ? 0.0 : min(255.0, mag));
+  vec3 col = inv ? vec3(v) : vec3(255.0, floor(v * 0.85), 40.0);
+  fragColor = vec4(col / 255.0, 1.0);
 }`,
+      /* glsl */ `
+void main() {
+  vec3 e = texture(u_img, vUv).rgb;
+  if (u_glow <= 0.0) { fragColor = vec4(e, 1.0); return; }
+  float R = min(u_glow, 12.0);
+  float s2 = max(R, 0.5) * max(R, 0.5);
+  vec3 b = vec3(0.0); float wsum = 0.0;
+  for (int dy = -12; dy <= 12; dy++) {
+    if (abs(float(dy)) > R) continue;
+    for (int dx = -12; dx <= 12; dx++) {
+      if (abs(float(dx)) > R) continue;
+      float w = exp(-float(dx*dx + dy*dy) / (2.0 * s2));
+      b += texture(u_img, clamp(vUv + vec2(float(dx), float(dy)) / resolution, 0.0, 1.0)).rgb * w;
+      wsum += w;
+    }
+  }
+  b /= max(wsum, 1e-4);
+  fragColor = vec4(1.0 - (1.0 - e) * (1.0 - b), 1.0); // screen
+}`,
+    ],
+  },
+
+  // Port fedele di effects/halation.ts: soglia → blur H → blur V → fusione.
+  halation: {
+    id: 'halation',
+    passes: [
+      /* glsl */ `
+void main() {
+  vec3 c = texture(u_img, vUv).rgb * 255.0;
+  float lum = dot(c, vec3(0.299, 0.587, 0.114));
+  if (lum > u_threshold) {
+    float factor = (lum - u_threshold) / (255.0 - u_threshold);
+    fragColor = vec4(c * factor / 255.0, 1.0);
+  } else {
+    fragColor = vec4(0.0, 0.0, 0.0, 1.0);
+  }
+}`,
+      /* glsl */ `
+void main() {
+  float x = vUv.x * resolution.x;
+  float y = (1.0 - vUv.y) * resolution.y;
+  float r = max(1.0, floor(u_radius + 0.5));
+  vec3 sum = vec3(0.0); float count = 0.0;
+  for (int d = -20; d <= 20; d++) {
+    float nx = x + float(d);
+    if (abs(float(d)) > r || nx < 0.0 || nx > resolution.x - 1.0) continue;
+    sum += texture(u_img, vec2((nx + 0.5) / resolution.x, 1.0 - (y + 0.5) / resolution.y)).rgb;
+    count += 1.0;
+  }
+  fragColor = vec4(sum / max(count, 1.0), 1.0);
+}`,
+      /* glsl */ `
+void main() {
+  float x = vUv.x * resolution.x;
+  float y = (1.0 - vUv.y) * resolution.y;
+  float r = max(1.0, floor(u_radius + 0.5));
+  vec3 sum = vec3(0.0); float count = 0.0;
+  for (int d = -20; d <= 20; d++) {
+    float ny = y + float(d);
+    if (abs(float(d)) > r || ny < 0.0 || ny > resolution.y - 1.0) continue;
+    sum += texture(u_img, vec2((x + 0.5) / resolution.x, 1.0 - (ny + 0.5) / resolution.y)).rgb;
+    count += 1.0;
+  }
+  fragColor = vec4(sum / max(count, 1.0), 1.0);
+}`,
+      /* glsl */ `
+void main() {
+  vec3 orig = texture(u_src, vUv).rgb * 255.0;
+  vec3 g = texture(u_img, vUv).rgb * 255.0;
+  vec3 tint = u_tint == 0 ? vec3(1.4, 0.6, 0.3)
+            : u_tint == 1 ? vec3(1.4, 0.9, 0.1)
+            :               vec3(1.5, 0.4, 1.2);
+  vec3 glow = g * tint * u_intensity;
+  vec3 outc = (glow.r > 1.0 || glow.g > 1.0 || glow.b > 1.0)
+    ? min(vec3(255.0), orig + glow)
+    : orig;
+  fragColor = vec4(outc / 255.0, 1.0);
+}`,
+    ],
   },
 };
 
@@ -200,4 +302,5 @@ export const GPU_WORTH_IT: ReadonlySet<string> = new Set([
   'bleach_bypass',
   'spatial',
   'edge',
+  'halation',
 ]);

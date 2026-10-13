@@ -17,13 +17,16 @@ interface ParamSpec {
   options?: { value: string }[];
 }
 
-interface EffectProgram {
+interface PassProgram {
   program: WebGLProgram;
-  img: WebGLUniformLocation | null;
+  img: WebGLUniformLocation | null;   // u_img: uscita della passata precedente
+  src: WebGLUniformLocation | null;   // u_src: layer in ingresso
   resolution: WebGLUniformLocation | null;
   params: Record<string, WebGLUniformLocation | null>;
   specs: ParamSpec[];
 }
+
+interface EffectProgram { passes: PassProgram[]; }
 
 export interface GpuLayer {
   id: string;
@@ -43,10 +46,12 @@ export class ShaderSurface {
   private srcTex: WebGLTexture | null = null;
   private texA: WebGLTexture | null = null;
   private texB: WebGLTexture | null = null;
-  private texL: WebGLTexture | null = null;
+  private texP: WebGLTexture | null = null;
+  private texQ: WebGLTexture | null = null;
   private fboA: WebGLFramebuffer | null = null;
   private fboB: WebGLFramebuffer | null = null;
-  private fboL: WebGLFramebuffer | null = null;
+  private fboP: WebGLFramebuffer | null = null;
+  private fboQ: WebGLFramebuffer | null = null;
 
   private w = 0;
   private h = 0;
@@ -99,25 +104,31 @@ export class ShaderSurface {
       return `uniform float u_${p.id};`; // slider, boolean
     };
     const decls = params.map(declOf).join('\n');
-    const frag = `#version 300 es
+
+    const passes: PassProgram[] = gpu.passes.map((body, i) => {
+      const frag = `#version 300 es
 precision highp float;
 in vec2 vUv;
 out vec4 fragColor;
 uniform sampler2D u_img;
+uniform sampler2D u_src;
 uniform vec2 resolution;
 ${decls}
-${gpu.fragment}
+${body}
 `;
-    const program = this.build(QUAD_VERT, frag);
-    if (!program) throw new Error(`compilazione GLSL fallita per "${id}"`);
-
-    this.effects.set(id, {
-      program,
-      img: gl.getUniformLocation(program, 'u_img'),
-      resolution: gl.getUniformLocation(program, 'resolution'),
-      params: Object.fromEntries(params.map((p) => [p.id, gl.getUniformLocation(program, `u_${p.id}`)])),
-      specs: params.map((p) => ({ id: p.id, type: p.type, options: p.options })),
+      const program = this.build(QUAD_VERT, frag);
+      if (!program) throw new Error(`compilazione GLSL fallita per "${id}" passata ${i}`);
+      return {
+        program,
+        img: gl.getUniformLocation(program, 'u_img'),
+        src: gl.getUniformLocation(program, 'u_src'),
+        resolution: gl.getUniformLocation(program, 'resolution'),
+        params: Object.fromEntries(params.map((p) => [p.id, gl.getUniformLocation(program, `u_${p.id}`)])),
+        specs: params.map((p) => ({ id: p.id, type: p.type, options: p.options })),
+      };
     });
+
+    this.effects.set(id, { passes });
   }
 
   /** Prepara le texture/FBO alla dimensione richiesta. */
@@ -144,12 +155,13 @@ ${gpu.fragment}
       return f;
     };
 
-    for (const t of [this.texA, this.texB, this.texL]) if (t) gl.deleteTexture(t);
-    for (const f of [this.fboA, this.fboB, this.fboL]) if (f) gl.deleteFramebuffer(f);
+    for (const t of [this.texA, this.texB, this.texP, this.texQ]) if (t) gl.deleteTexture(t);
+    for (const f of [this.fboA, this.fboB, this.fboP, this.fboQ]) if (f) gl.deleteFramebuffer(f);
 
     this.texA = mkTex(); this.fboA = mkFbo(this.texA);
     this.texB = mkTex(); this.fboB = mkFbo(this.texB);
-    this.texL = mkTex(); this.fboL = mkFbo(this.texL);
+    this.texP = mkTex(); this.fboP = mkFbo(this.texP);
+    this.texQ = mkTex(); this.fboQ = mkFbo(this.texQ);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
@@ -197,38 +209,48 @@ ${gpu.fragment}
     let otherFbo: WebGLFramebuffer = this.fboB!;
 
     for (const layer of layers) {
-      const prog = this.effects.get(layer.id);
-      if (!prog) continue;
+      const ep = this.effects.get(layer.id);
+      if (!ep) continue;
 
-      // 1) EFFETTO: legge accum → scrive texL
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboL);
-      gl.viewport(0, 0, w, h);
-      gl.useProgram(prog.program);
-      this.bindTex(0, accumTex);
-      if (prog.img) gl.uniform1i(prog.img, 0);
-      if (prog.resolution) gl.uniform2f(prog.resolution, w, h);
-      for (const spec of prog.specs) {
-        const loc = prog.params[spec.id];
-        if (!loc) continue;
-        const v = layer.params[spec.id];
-        if (spec.type === 'select') {
-          const idx = Math.max(0, (spec.options ?? []).findIndex((o) => o.value === String(v)));
-          gl.uniform1i(loc, idx);
-        } else if (spec.type === 'boolean') {
-          gl.uniform1f(loc, v ? 1 : 0);
-        } else {
-          gl.uniform1f(loc, Number(v) || 0);
+      // 1) CATENA DI PASSATE: u_img = uscita precedente, u_src = layer in ingresso.
+      let passIn: WebGLTexture = accumTex;
+      for (let i = 0; i < ep.passes.length; i++) {
+        const pp = ep.passes[i];
+        const outTex = (i % 2 === 0) ? this.texP! : this.texQ!;
+        const outFbo = (i % 2 === 0) ? this.fboP! : this.fboQ!;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, outFbo);
+        gl.viewport(0, 0, w, h);
+        gl.useProgram(pp.program);
+        this.bindTex(0, passIn);
+        this.bindTex(1, accumTex);
+        if (pp.img) gl.uniform1i(pp.img, 0);
+        if (pp.src) gl.uniform1i(pp.src, 1);
+        if (pp.resolution) gl.uniform2f(pp.resolution, w, h);
+        for (const spec of pp.specs) {
+          const loc = pp.params[spec.id];
+          if (!loc) continue;
+          const v = layer.params[spec.id];
+          if (spec.type === 'select') {
+            const idx = Math.max(0, (spec.options ?? []).findIndex((o) => o.value === String(v)));
+            gl.uniform1i(loc, idx);
+          } else if (spec.type === 'boolean') {
+            gl.uniform1f(loc, v ? 1 : 0);
+          } else {
+            gl.uniform1f(loc, Number(v) || 0);
+          }
         }
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        passIn = outTex;
       }
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const layerTex = passIn;
 
-      // 2) FUSIONE: base=accum, layer=texL → other
+      // 2) FUSIONE: base=accum, layer=layerTex → other
       const modeIdx = BLEND_INDEX[layer.blend] ?? 0;
       gl.bindFramebuffer(gl.FRAMEBUFFER, otherFbo);
       gl.viewport(0, 0, w, h);
       gl.useProgram(this.blendProg);
       this.bindTex(0, accumTex);
-      this.bindTex(1, this.texL);
+      this.bindTex(1, layerTex);
       if (this.blendLoc.base) gl.uniform1i(this.blendLoc.base, 0);
       if (this.blendLoc.layer) gl.uniform1i(this.blendLoc.layer, 1);
       if (this.blendLoc.mode) gl.uniform1i(this.blendLoc.mode, modeIdx);
