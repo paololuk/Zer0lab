@@ -151,4 +151,53 @@ void main() {
   fragColor = vec4(c, 1.0);
 }`,
   },
+
+  // Port fedele di effects/spatial.ts (pinch / dichotomic / wave).
+  spatial: {
+    id: 'spatial',
+    fragment: /* glsl */ `
+void main() {
+  // coordinate del pixel "dall'alto" (vUv.y parte dal basso)
+  float x = vUv.x * resolution.x;
+  float y = (1.0 - vUv.y) * resolution.y;
+  vec2 src = vec2(x, y);
+  float cx = resolution.x * 0.5;
+  float cy = resolution.y * 0.5;
+  float maxDist = length(resolution * 0.5);
+
+  if (u_warpType == 0) {           // pinch
+    vec2 d = vec2(x - cx, y - cy);
+    float dist = length(d);
+    if (dist < maxDist && dist > 0.0) {
+      float factor = pow(dist / maxDist, 2.0) * (u_amount / 20.0);
+      src = vec2(cx + d.x * (1.0 + factor), cy + d.y * (1.0 + factor));
+    }
+  } else if (u_warpType == 1) {    // dichotomic split
+    float sliceSize = max(5.0, floor(resolution.y / u_frequency));
+    float sliceIndex = floor(y / sliceSize);
+    float shift = (mod(sliceIndex, 2.0) < 1.0 ? 1.0 : -1.0) * (u_amount * 1.5);
+    src = vec2(x + shift, y);
+  } else {                         // spatial wave
+    float wave = sin((y / (u_frequency * 2.0)) * 3.14159265) * (u_amount / 2.0);
+    src = vec2(x + wave, y);
+  }
+
+  // Campionamento ai texel ESATTI, come Math.round del Canvas2D (poi clamp).
+  vec2 r = floor(src + 0.5);
+  r = clamp(r, vec2(0.0), resolution - 1.0);
+  vec2 uv = vec2((r.x + 0.5) / resolution.x, 1.0 - (r.y + 0.5) / resolution.y);
+  fragColor = vec4(texture(u_img, uv).rgb, 1.0);
+}`,
+  },
 };
+
+/**
+ * Effetti dove la GPU conviene davvero (loop per-pixel pesanti). Serve alla
+ * politica 'auto': non si usa la GPU per stack banali (es. una sola scanline),
+ * dove il costo fisso (~10 ms) non si ammortizza.
+ */
+export const GPU_WORTH_IT: ReadonlySet<string> = new Set([
+  'bleach_bypass',
+  'spatial',
+  'edge',
+]);

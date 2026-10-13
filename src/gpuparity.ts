@@ -21,13 +21,13 @@ function makeSource(w: number, h: number): Promise<HTMLImageElement> {
   const x = c.getContext('2d')!;
   const im = x.createImageData(w, h);
   const d = im.data;
-  let s = 12345;
+  // Sorgente LISCIA (niente rumore): le differenze di campionamento di un warp
+  // si misurano in modo onesto, senza che il rumore le amplifichi.
   for (let i = 0; i < d.length; i += 4) {
     const p = i >> 2, px = p % w, py = (p / w) | 0;
     d[i] = (px * 255 / w) | 0;
     d[i + 1] = (py * 255 / h) | 0;
-    s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
-    d[i + 2] = (s >>> 16) & 255;
+    d[i + 2] = (128 + 120 * Math.sin(px * 0.03) * Math.cos(py * 0.04)) | 0;
     d[i + 3] = 255;
   }
   x.putImageData(im, 0, 0);
@@ -61,6 +61,12 @@ const CASES: { name: string; stack: LayerSpec[] }[] = [
   { name: 'bleach + scanline (2 layer)', stack: [
     { effectId: 'bleach_bypass', enabled: true, blendMode: 'normal', opacity: 1, params: { amount: 60, contrast: 1.4, vignette: 20 } },
     { effectId: 'scanline', enabled: true, blendMode: 'multiply', opacity: 1, params: { intensity: 50, spacing: 3, vignette: 50 } },
+  ] },
+  { name: 'spatial wave (1 layer, normal)', stack: [
+    { effectId: 'spatial', enabled: true, blendMode: 'normal', opacity: 1, params: { warpType: 'wave', amount: 30, frequency: 12 } },
+  ] },
+  { name: 'spatial pinch (1 layer, normal)', stack: [
+    { effectId: 'spatial', enabled: true, blendMode: 'normal', opacity: 1, params: { warpType: 'pinch', amount: 40, frequency: 10 } },
   ] },
 ];
 

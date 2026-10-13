@@ -9,12 +9,20 @@
 // ---------------------------------------------------------------------------
 
 import { QUAD_VERT, BLIT_FRAG, BLEND_FRAG, BLEND_INDEX, GPU_EFFECTS } from './shaders';
+import type { EffectParameter } from '../effects/types';
+
+interface ParamSpec {
+  id: string;
+  type: EffectParameter['type'];
+  options?: { value: string }[];
+}
 
 interface EffectProgram {
   program: WebGLProgram;
   img: WebGLUniformLocation | null;
   resolution: WebGLUniformLocation | null;
   params: Record<string, WebGLUniformLocation | null>;
+  specs: ParamSpec[];
 }
 
 export interface GpuLayer {
@@ -79,13 +87,18 @@ export class ShaderSurface {
   }
 
   /** Compila (una volta) il programma di un effetto e le sue uniform-parametro. */
-  compileEffect(id: string, paramIds: string[]): void {
+  compileEffect(id: string, params: EffectParameter[]): void {
     if (this.effects.has(id)) return;
     const gpu = GPU_EFFECTS[id];
     if (!gpu) throw new Error(`nessuno shader GPU per "${id}"`);
     const gl = this.gl;
 
-    const decls = paramIds.map((p) => `uniform float u_${p};`).join('\n');
+    const declOf = (p: EffectParameter): string => {
+      if (p.type === 'select') return `uniform int u_${p.id};`;
+      if (p.type === 'color') return `uniform vec3 u_${p.id};`;
+      return `uniform float u_${p.id};`; // slider, boolean
+    };
+    const decls = params.map(declOf).join('\n');
     const frag = `#version 300 es
 precision highp float;
 in vec2 vUv;
@@ -102,7 +115,8 @@ ${gpu.fragment}
       program,
       img: gl.getUniformLocation(program, 'u_img'),
       resolution: gl.getUniformLocation(program, 'resolution'),
-      params: Object.fromEntries(paramIds.map((p) => [p, gl.getUniformLocation(program, `u_${p}`)])),
+      params: Object.fromEntries(params.map((p) => [p.id, gl.getUniformLocation(program, `u_${p.id}`)])),
+      specs: params.map((p) => ({ id: p.id, type: p.type, options: p.options })),
     });
   }
 
@@ -117,8 +131,8 @@ ${gpu.fragment}
       const t = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       return t;
@@ -193,8 +207,18 @@ ${gpu.fragment}
       this.bindTex(0, accumTex);
       if (prog.img) gl.uniform1i(prog.img, 0);
       if (prog.resolution) gl.uniform2f(prog.resolution, w, h);
-      for (const [key, loc] of Object.entries(prog.params)) {
-        if (loc) gl.uniform1f(loc, Number(layer.params[key]) || 0);
+      for (const spec of prog.specs) {
+        const loc = prog.params[spec.id];
+        if (!loc) continue;
+        const v = layer.params[spec.id];
+        if (spec.type === 'select') {
+          const idx = Math.max(0, (spec.options ?? []).findIndex((o) => o.value === String(v)));
+          gl.uniform1i(loc, idx);
+        } else if (spec.type === 'boolean') {
+          gl.uniform1f(loc, v ? 1 : 0);
+        } else {
+          gl.uniform1f(loc, Number(v) || 0);
+        }
       }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 

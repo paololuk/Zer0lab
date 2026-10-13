@@ -3,7 +3,7 @@ import type { EffectDefinition, EffectParameter } from './effects/types';
 import { embedSecret, type SecretPayload } from './lib/steganography';
 import { getScratch } from './lib/scratch';
 import { ShaderSurface, type GpuLayer } from './render/ShaderSurface';
-import { GPU_EFFECTS, BLEND_INDEX } from './render/shaders';
+import { GPU_EFFECTS, GPU_WORTH_IT, BLEND_INDEX } from './render/shaders';
 
 /* ------------------------------------------------------------------ */
 /* Tipi                                                                */
@@ -253,22 +253,27 @@ export function lastGpuError(): string | null {
 }
 
 /**
- * Un layer è eseguibile su GPU se l'effetto ha uno shader in GPU_EFFECTS,
- * il blend mode è supportato e tutti i suoi parametri sono slider (uniform float).
+ * Un layer è eseguibile su GPU se l'effetto ha uno shader in GPU_EFFECTS, il
+ * blend mode è supportato e i suoi parametri sono di tipo gestibile
+ * (slider / boolean / select). `worthIt` = almeno un effetto "pesante".
  */
-function canRunOnGpu(stack: LayerSpec[]): boolean {
+const GPU_PARAM_TYPES = new Set(['slider', 'boolean', 'select']);
+
+function gpuSupport(stack: LayerSpec[]): { capable: boolean; worthIt: boolean } {
   let any = false;
+  let worth = false;
   for (const layer of stack) {
     if (!layer.enabled) continue;
     any = true;
     const def = effectsRegistry[layer.effectId];
-    if (!def || !GPU_EFFECTS[layer.effectId]) return false;
-    if (!(layer.blendMode in BLEND_INDEX)) return false;
+    if (!def || !GPU_EFFECTS[layer.effectId]) return { capable: false, worthIt: false };
+    if (!(layer.blendMode in BLEND_INDEX)) return { capable: false, worthIt: false };
     for (const p of Object.values(def.parameters)) {
-      if (p.type !== 'slider') return false;
+      if (!GPU_PARAM_TYPES.has(p.type)) return { capable: false, worthIt: false };
     }
+    if (GPU_WORTH_IT.has(layer.effectId)) worth = true;
   }
-  return any;
+  return { capable: any, worthIt: worth };
 }
 
 function renderStackGpu(
@@ -309,7 +314,7 @@ function renderStackGpu(
   for (const layer of opts.stack) {
     if (!layer.enabled) continue;
     const def = effectsRegistry[layer.effectId];
-    surface.compileEffect(layer.effectId, Object.keys(def.parameters));
+    surface.compileEffect(layer.effectId, Object.values(def.parameters));
     layers.push({
       id: layer.effectId,
       params: resolveParams(def, layer.params, scale),
@@ -352,13 +357,18 @@ function renderStackGpu(
  */
 export function renderStack(target: HTMLCanvasElement, opts: RenderOptions): RenderStats {
   const scale = opts.scale ?? 1;
-  const surface = (opts.backend ?? 'auto') === 'canvas' ? null : getSurface();
-  if (surface && canRunOnGpu(opts.stack)) {
-    try {
-      return renderStackGpu(target, opts, scale, surface);
-    } catch (err) {
-      _lastGpuError = String((err as Error)?.message ?? err);
-      console.error('[zer0lab] GPU non disponibile per questo stack, ripiego su Canvas2D:', err);
+  const backend = opts.backend ?? 'auto';
+  const surface = backend === 'canvas' ? null : getSurface();
+  if (surface) {
+    const sup = gpuSupport(opts.stack);
+    const useGpu = backend === 'gpu' ? sup.capable : sup.capable && sup.worthIt;
+    if (useGpu) {
+      try {
+        return renderStackGpu(target, opts, scale, surface);
+      } catch (err) {
+        _lastGpuError = String((err as Error)?.message ?? err);
+        console.error('[zer0lab] GPU non disponibile per questo stack, ripiego su Canvas2D:', err);
+      }
     }
   }
   return renderStackCpu(target, opts);
