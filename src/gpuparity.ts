@@ -77,6 +77,21 @@ const CASES: { name: string; stack: LayerSpec[] }[] = [
   { name: 'halation (1 layer, screen)', stack: [
     { effectId: 'halation', enabled: true, blendMode: 'screen', opacity: 1, params: { threshold: 200, radius: 8, intensity: 1.0, tint: 'classic' } },
   ] },
+  { name: 'halftone (1 layer, normal)', stack: [
+    { effectId: 'halftone', enabled: true, blendMode: 'normal', opacity: 1, params: { dotSize: 4, frequency: 8 } },
+  ] },
+  { name: 'mosaic blocks (1 layer, normal)', stack: [
+    { effectId: 'mosaic', enabled: true, blendMode: 'normal', opacity: 1, params: { blockSize: 12, studs: true, depth: 1.0 } },
+  ] },
+  { name: 'glassify (1 layer, normal)', stack: [
+    { effectId: 'glass', enabled: true, blendMode: 'normal', opacity: 1, params: { refraction: 10, tileSize: 24, frost: 15 } },
+  ] },
+  { name: 'zone_grain (1 layer, normal)', stack: [
+    { effectId: 'zone_grain', enabled: true, blendMode: 'normal', opacity: 1, params: { shadowsGrain: 30, midtonesGrain: 15, highlightsGrain: 5, roughness: 1 } },
+  ] },
+  { name: 'paper receipt (1 layer, normal)', stack: [
+    { effectId: 'paper_receipt', enabled: true, blendMode: 'normal', opacity: 1, params: { paperStyle: 'receipt', threshold: 130, grain: 15 } },
+  ] },
 ];
 
 async function timeBest(backend: 'canvas' | 'gpu', source: HTMLImageElement, stack: LayerSpec[], reps: number): Promise<{ ms: number; stats: RenderStats }> {

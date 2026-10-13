@@ -291,6 +291,162 @@ void main() {
 }`,
     ],
   },
+
+  // Port fedele di effects/halftone.ts (media della cella → punto nero).
+  halftone: {
+    id: 'halftone',
+    passes: [SAMPLE_TOP + /* glsl */ `
+void main() {
+  float x = vUv.x * resolution.x;
+  float y = (1.0 - vUv.y) * resolution.y;
+  float freq = u_frequency;
+  float cellX = floor(x / freq) * freq;
+  float cellY = floor(y / freq) * freq;
+
+  vec3 sum = vec3(0.0); float count = 0.0;
+  for (int cy = 0; cy < 40; cy++) {
+    if (float(cy) >= freq) break;
+    float yy = cellY + float(cy);
+    if (yy > resolution.y - 1.0) break;
+    for (int cx = 0; cx < 40; cx++) {
+      if (float(cx) >= freq) break;
+      float xx = cellX + float(cx);
+      if (xx > resolution.x - 1.0) break;
+      sum += texTop(u_src, vec2(xx, yy));
+      count += 1.0;
+    }
+  }
+  float avg = (sum.r + sum.g + sum.b) / (3.0 * max(count, 1.0));
+  float radius = (1.0 - avg) * u_dotSize;
+  vec2 center = vec2(cellX + freq * 0.5, cellY + freq * 0.5);
+  vec3 col = vec3(244.0, 240.0, 235.0) / 255.0;   // #f4f0eb
+  // Copertura con ~1px di antialiasing (come l'arc del Canvas2D).
+  float d = distance(vec2(x, y), center);
+  float cov = radius > 0.5 ? clamp(0.5 + (radius - d), 0.0, 1.0) : 0.0;
+  col = mix(col, vec3(17.0 / 255.0), cov);        // #111111
+  fragColor = vec4(col, 1.0);
+}`],
+  },
+
+  // Port fedele di effects/blocks.ts (mosaico mattoncini con studs).
+  // Chiave = 'mosaic' (è la chiave nel registry).
+  mosaic: {
+    id: 'mosaic',
+    passes: [SAMPLE_TOP + /* glsl */ `
+void main() {
+  float x = vUv.x * resolution.x;
+  float y = (1.0 - vUv.y) * resolution.y;
+  float size = u_blockSize;
+  float bx = floor(x / size) * size;
+  float by = floor(y / size) * size;
+
+  vec3 sum = vec3(0.0); float count = 0.0;
+  for (int cy = 0; cy < 40; cy++) {
+    if (float(cy) >= size) break;
+    float yy = by + float(cy);
+    if (yy > resolution.y - 1.0) break;
+    for (int cx = 0; cx < 40; cx++) {
+      if (float(cx) >= size) break;
+      float xx = bx + float(cx);
+      if (xx > resolution.x - 1.0) break;
+      sum += texTop(u_src, vec2(xx, yy));
+      count += 1.0;
+    }
+  }
+  if (count < 0.5) { fragColor = vec4(vec3(30.0 / 255.0), 1.0); return; }
+
+  vec3 body = sum / count;
+  vec3 col = vec3(30.0 / 255.0);                 // sfondo #1e1e1e
+  float lx = x - bx, ly = y - by;
+  float inx = (lx >= 1.0 && lx < size - 1.0) ? 1.0 : 0.0;
+  float iny = (ly >= 1.0 && ly < size - 1.0) ? 1.0 : 0.0;
+
+  if (inx > 0.5 && iny > 0.5) col = body;                          // corpo
+  if (inx > 0.5 && ly >= size - 2.0 && ly < size - 1.0) col = mix(col, vec3(0.0), 0.3); // bevel scuro basso
+  if (iny > 0.5 && lx >= size - 2.0 && lx < size - 1.0) col = mix(col, vec3(0.0), 0.3); // bevel scuro destra
+  if (inx > 0.5 && ly >= 1.0 && ly < 2.0) col = mix(col, vec3(1.0), 0.4);               // bevel chiaro alto
+  if (iny > 0.5 && lx >= 1.0 && lx < 2.0) col = mix(col, vec3(1.0), 0.4);               // bevel chiaro sinistra
+
+  if (u_studs > 0.5 && size >= 10.0) {
+    float studRadius = (size * 0.3) * clamp(u_depth, 0.5, 1.5);
+    vec2 c = vec2(bx + size * 0.5, by + size * 0.5);
+    if (distance(vec2(x, y), c) <= studRadius) col = min(vec3(1.0), body + 40.0 / 255.0);
+    if (distance(vec2(x, y), c - vec2(1.0, 1.0)) <= studRadius * 0.5) col = mix(col, vec3(1.0), 0.6);
+  }
+  fragColor = vec4(col, 1.0);
+}`],
+  },
+
+  // Port fedele di effects/glassify.ts (rifrazione per cella + frost).
+  // Chiave = 'glass' (è la chiave nel registry).
+  glass: {
+    id: 'glass',
+    passes: [SAMPLE_TOP + /* glsl */ `
+void main() {
+  float x = vUv.x * resolution.x;
+  float y = (1.0 - vUv.y) * resolution.y;
+  float tile = u_tileSize;
+  float cellX = floor(x / tile);
+  float cellY = floor(y / tile);
+  float seedX = sin(cellX * 12.9898 + cellY * 78.233) * 43758.5453;
+  float seedY = cos(cellX * 63.7264 + cellY * 10.173) * 23421.6312;
+  float ox = (fract(seedX) - 0.5) * u_refraction * 2.0;
+  float oy = (fract(seedY) - 0.5) * u_refraction * 2.0;
+  vec2 src = clamp(vec2(floor(x + ox), floor(y + oy)), vec2(0.0), resolution - 1.0);
+  vec3 c = texTop(u_src, src);
+  c = mix(c, vec3(1.0), u_frost / 100.0);
+  fragColor = vec4(c, 1.0);
+}`],
+  },
+
+  // Port di effects/zone_grain.ts (grano per zone). Il rumore casuale del
+  // Canvas2D è reso con un hash: visivamente equivalente, non bit-identico.
+  zone_grain: {
+    id: 'zone_grain',
+    passes: [/* glsl */ `
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() {
+  float x = vUv.x * resolution.x;
+  float y = (1.0 - vUv.y) * resolution.y;
+  float rough = max(1.0, u_roughness);
+  float noise = (hash(floor(vec2(x, y) / rough)) - 0.5) * 255.0;
+  vec3 c = texture(u_img, vUv).rgb * 255.0;
+  float luma = dot(c, vec3(0.299, 0.587, 0.114));
+  float s = u_shadowsGrain / 100.0, m = u_midtonesGrain / 100.0, h = u_highlightsGrain / 100.0;
+  float w;
+  if (luma < 100.0) w = s * (1.0 - (luma / 100.0) * 0.5);
+  else if (luma < 180.0) w = m * (1.0 - abs((luma - 100.0) / 80.0 - 0.5) * 0.5);
+  else w = h * (0.5 + ((luma - 180.0) / 75.0) * 0.5);
+  fragColor = vec4(clamp(c + noise * w, 0.0, 255.0) / 255.0, 1.0);
+}`],
+  },
+
+  // Port di effects/paper_receipt.ts (3 stili). Rumore reso con un hash.
+  paper_receipt: {
+    id: 'paper_receipt',
+    passes: [/* glsl */ `
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() {
+  vec3 c = texture(u_img, vUv).rgb * 255.0;
+  float gray = dot(c, vec3(0.299, 0.587, 0.114));
+  float x = vUv.x * resolution.x;
+  float y = (1.0 - vUv.y) * resolution.y;
+  gray += (hash(vec2(x, y)) - 0.5) * u_grain * 2.0;
+  vec3 res;
+  if (u_paperStyle == 0) {            // receipt
+    gray += (mod(floor(y), 2.0) < 1.0) ? 5.0 : -5.0;
+    gray = gray < u_threshold ? 0.0 : 255.0;
+    res = vec3(min(255.0, gray + 15.0), min(255.0, gray + 10.0), max(0.0, gray - 10.0));
+  } else if (u_paperStyle == 1) {     // thin_paper
+    gray = gray * 0.8 + 50.0;
+    res = vec3(min(255.0, gray + 20.0), min(255.0, gray + 15.0), min(255.0, gray + 5.0));
+  } else {                            // scan
+    gray = gray < u_threshold ? max(0.0, gray - 30.0) : min(255.0, gray + 30.0);
+    res = vec3(gray);
+  }
+  fragColor = vec4(res / 255.0, 1.0);
+}`],
+  },
 };
 
 /**
@@ -303,4 +459,9 @@ export const GPU_WORTH_IT: ReadonlySet<string> = new Set([
   'spatial',
   'edge',
   'halation',
+  'halftone',
+  'mosaic',
+  'glass',
+  'zone_grain',
+  'paper_receipt',
 ]);
