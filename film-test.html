@@ -11,20 +11,19 @@
   </style>
 </head>
 <body>
-  <h2>Zer0lab — Film Stock · foglio di contatto (15 profili)</h2>
-  <small>sorgente: il gatto di default · poi tabella di patch di colori noti</small>
+  <h2>Zer0lab — Film Stock · foglio di contatto (15 profili, colore + grana + halation)</h2>
+  <small>sorgente: test_ref · sotto: tabella di patch di colori noti (solo colore)</small>
   <div id="sheet"></div>
   <script type="module">
     import('/src/effects/film_stock.ts?t=' + Date.now())
       .then((mod) => {
         const img = new Image();
         img.onload = () => render(img, mod);
-        img.onerror = () => { document.body.innerHTML += '<p>immagine non caricata</p>'; };
+        img.onerror = () => { document.body.innerHTML += '<p>immagine non caricata (manca public/test_ref.jpg?)</p>'; };
         img.src = '/test_ref.jpg';
       })
       .catch((e) => { document.body.innerHTML += '<pre>errore import: ' + e + '</pre>'; });
 
-    // Patch di colori NOTI (sRGB 0..1): pelle, cielo, vegetazione, grigi, primari.
     const PATCHES = [
       ['pelle chiara', [0.94, 0.80, 0.72]], ['pelle media', [0.78, 0.60, 0.50]],
       ['cielo', [0.45, 0.62, 0.85]], ['vegetazione', [0.35, 0.45, 0.25]],
@@ -36,9 +35,9 @@
     ];
 
     function render(img, mod) {
-      const { FILM_PROFILES, applyFilmProfile } = mod;
+      const { FILM_PROFILES, applyFilmProfile, filmStockEffect } = mod;
       const tw = 240, th = 360, cols = 4, pad = 22;
-      const items = [{ name: 'ORIGINALE', params: null }, ...FILM_PROFILES.map(p => ({ name: p.name, params: p.params }))];
+      const items = [{ name: 'ORIGINALE', id: null }, ...FILM_PROFILES.map(p => ({ name: p.name, id: p.id }))];
       const catRows = Math.ceil(items.length / cols);
       const catH = catRows * (th + pad);
 
@@ -51,38 +50,37 @@
       const x = c.getContext('2d');
       x.fillStyle = '#111'; x.fillRect(0, 0, c.width, c.height);
 
-      // --- A) griglia col gatto ---
+      // --- A) griglia col soggetto (effetto COMPLETO: colore + grana + halation) ---
       items.forEach((it, i) => {
         const cx = (i % cols) * tw, cy = Math.floor(i / cols) * (th + pad);
-        x.drawImage(img, cx, cy, tw, th);
-        if (it.params) {
-          const id = x.getImageData(cx, cy, tw, th); const d = id.data;
-          for (let k = 0; k < d.length; k += 4) {
-            const o = applyFilmProfile([d[k] / 255, d[k + 1] / 255, d[k + 2] / 255], it.params);
-            d[k] = o[0] * 255; d[k + 1] = o[1] * 255; d[k + 2] = o[2] * 255;
-          }
-          x.putImageData(id, cx, cy);
+        if (it.id) {
+          const tmp = document.createElement('canvas'); tmp.width = tw; tmp.height = th;
+          const tc = tmp.getContext('2d', { willReadFrequently: true });
+          tc.drawImage(img, 0, 0, tw, th);
+          filmStockEffect.apply(tc, tw, th, { stock: it.id, intensity: 100, grain: 100, halation: 100 });
+          x.drawImage(tmp, cx, cy);
+        } else {
+          x.drawImage(img, cx, cy, tw, th);
         }
         x.fillStyle = '#f59e0b'; x.font = '13px ui-monospace,Menlo,monospace';
         x.fillText(i + '  ' + it.name, cx + 6, cy + th + 15);
       });
 
-      // --- B) tabella di patch (colori noti) ---
+      // --- B) tabella di patch (solo COLORE) ---
       const chartY = catH + 20;
       items.forEach((it, r) => {
         const y0 = chartY + r * (sq + 4);
+        const prof = it.id ? FILM_PROFILES.find(p => p.id === it.id) : null;
         x.fillStyle = '#f59e0b'; x.font = '12px ui-monospace,Menlo,monospace';
         x.fillText(it.name, 6, y0 + sq - 8);
         PATCHES.forEach((pg, ci) => {
-          let rgb = pg[1];
-          if (it.params) rgb = applyFilmProfile(pg[1], it.params);
+          const rgb = prof ? applyFilmProfile(pg[1], prof.params) : pg[1];
           const px = 150 + ci * (sq + 2);
           x.fillStyle = 'rgb(' + Math.round(rgb[0] * 255) + ',' + Math.round(rgb[1] * 255) + ',' + Math.round(rgb[2] * 255) + ')';
           x.fillRect(px, y0, sq, sq);
           x.strokeStyle = '#292524'; x.strokeRect(px + 0.5, y0 + 0.5, sq, sq);
         });
       });
-      // intestazione patch
       x.fillStyle = '#78716c'; x.font = '11px ui-monospace,Menlo,monospace';
       PATCHES.forEach((pg, ci) => x.fillText(pg[0].split(' ')[0], 150 + ci * (sq + 2), chartY - 6));
 
