@@ -55,6 +55,7 @@ export class ShaderSurface {
 
   private w = 0;
   private h = 0;
+  private lastLog = '';
 
   /** Nessun WebGL2 → l'engine usa il percorso Canvas2D. */
   static isSupported(): boolean {
@@ -117,7 +118,7 @@ ${decls}
 ${body}
 `;
       const program = this.build(QUAD_VERT, frag);
-      if (!program) throw new Error(`compilazione GLSL fallita per "${id}" passata ${i}`);
+      if (!program) throw new Error(`compilazione GLSL fallita per "${id}" passata ${i}: ${this.lastLog}`);
       return {
         program,
         img: gl.getUniformLocation(program, 'u_img'),
@@ -307,7 +308,8 @@ ${body}
     gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
     gl.deleteShader(v); gl.deleteShader(f);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
-      console.error('[zer0lab/gl] link fallito:', gl.getProgramInfoLog(p));
+      this.lastLog = String(gl.getProgramInfoLog(p) || 'link fallito');
+      console.error('[zer0lab/gl] link fallito:', this.lastLog);
       return null;
     }
     return p;
@@ -319,7 +321,8 @@ ${body}
     gl.shaderSource(s, src);
     gl.compileShader(s);
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-      console.error('[zer0lab/gl] compile fallita:', gl.getShaderInfoLog(s));
+      this.lastLog = String(gl.getShaderInfoLog(s) || 'compile fallita');
+      console.error('[zer0lab/gl] compile fallita:', this.lastLog);
       gl.deleteShader(s);
       return null;
     }

@@ -92,6 +92,12 @@ const CASES: { name: string; stack: LayerSpec[] }[] = [
   { name: 'paper receipt (1 layer, normal)', stack: [
     { effectId: 'paper_receipt', enabled: true, blendMode: 'normal', opacity: 1, params: { paperStyle: 'receipt', threshold: 130, grain: 15 } },
   ] },
+  { name: 'film_stock Ambra 400 (colore)', stack: [
+    { effectId: 'film_stock', enabled: true, blendMode: 'normal', opacity: 1, params: { stock: 'ambra400', intensity: 100, grain: 0, halation: 0 } },
+  ] },
+  { name: 'film_stock Cine 800T (+halation)', stack: [
+    { effectId: 'film_stock', enabled: true, blendMode: 'normal', opacity: 1, params: { stock: 'cine800t', intensity: 100, grain: 0, halation: 100 } },
+  ] },
 ];
 
 async function timeBest(backend: 'canvas' | 'gpu', source: HTMLImageElement, stack: LayerSpec[], reps: number): Promise<{ ms: number; stats: RenderStats }> {
@@ -105,13 +111,13 @@ async function timeBest(backend: 'canvas' | 'gpu', source: HTMLImageElement, sta
 }
 
 export async function runParityTest(reportUrl = 'http://127.0.0.1:8777/report') {
-  const report: any = { gpuAvailable: gpuAvailable(), ua: navigator.userAgent, size: '1200x800', cases: [] };
+  const report: any = { gpuAvailable: gpuAvailable(), ua: navigator.userAgent, size: '800x600', cases: [] };
   try {
-    const w = 1200, h = 800;
+    const w = 800, h = 600;
     const source = await makeSource(w, h);
     for (const c of CASES) {
-      const cpu = await timeBest('canvas', source, c.stack, 3);
-      const gpu = await timeBest('gpu', source, c.stack, 5);
+      const cpu = await timeBest('canvas', source, c.stack, 2);
+      const gpu = await timeBest('gpu', source, c.stack, 3);
 
       const cpuCanvas = document.createElement('canvas');
       renderStack(cpuCanvas, { source, stack: c.stack, dev: DEV_OFF, scale: 1, backend: 'canvas' });

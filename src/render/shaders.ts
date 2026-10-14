@@ -11,6 +11,8 @@
 // L'output si assegna a `fragColor`.
 // ---------------------------------------------------------------------------
 
+import { FILM_PROFILES } from '../effects/film_stock';
+
 /** Vertex shader condiviso: un triangolo che copre tutto lo schermo (il "quad"). */
 export const QUAD_VERT = /* glsl */ `#version 300 es
 precision highp float;
@@ -447,7 +449,123 @@ void main() {
   fragColor = vec4(res / 255.0, 1.0);
 }`],
   },
+
+  // Film Stock: colore + grana + halation (4 passate), generato dai profili.
+  film_stock: buildFilmStock(),
 };
+
+/* ------------------------------------------------------------------ */
+/* Film Stock: shader GENERATO dai profili (colore + grana + halation) */
+/* ------------------------------------------------------------------ */
+
+function buildFilmStock(): GpuEffect {
+  const G = (x: number): string => (Number.isFinite(x) ? x.toFixed(4) : '0.0000');
+  const V3 = (a: [number, number, number]): string => `vec3(${G(a[0])}, ${G(a[1])}, ${G(a[2])})`;
+  const cases = FILM_PROFILES.map((prof, i) => {
+    const p = prof.params;
+    const duo = p.duotone
+      ? `1.0, ${V3(p.duotone[0])}, ${V3(p.duotone[1])}`
+      : `0.0, vec3(0.0), vec3(1.0)`;
+    const body =
+      `p.lift=${G(p.lift)}; p.gain=${G(p.gain)}; p.gamma=${G(p.gamma)}; p.contrast=${G(p.contrast)}; ` +
+      `p.temp=${G(p.temp)}; p.tint=${G(p.tint)}; p.sat=${G(p.sat)}; p.sTint=${V3(p.sTint)}; p.hTint=${V3(p.hTint)}; ` +
+      `p.duo=${duo}; p.grain=${G(p.grain)}; p.grainSize=${G(p.grainSize)}; p.halAmt=${G(p.halAmt)}; p.halRadius=${G(p.halRadius)}; p.halTint=${V3(p.halTint)};`;
+    return i === 0 ? `if (s == 0) { ${body} }` : `else if (s == ${i}) { ${body} }`;
+  }).join('\n  ');
+
+  const header = /* glsl */ `
+struct FilmP { float lift; float gain; float gamma; float contrast; float temp; float tint; float sat;
+  vec3 sTint; vec3 hTint; float duo; vec3 duoA; vec3 duoB;
+  float grain; float grainSize; float halAmt; float halRadius; vec3 halTint; };
+FilmP loadFilm(int s) {
+  FilmP p;
+  p.lift=0.0; p.gain=1.0; p.gamma=1.0; p.contrast=1.0; p.temp=0.0; p.tint=0.0; p.sat=1.0;
+  p.sTint=vec3(1.0); p.hTint=vec3(1.0); p.duo=0.0; p.duoA=vec3(0.0); p.duoB=vec3(1.0);
+  p.grain=0.0; p.grainSize=0.0015; p.halAmt=0.0; p.halRadius=0.005; p.halTint=vec3(1.4,0.6,0.3);
+  ${cases}
+  return p;
+}
+vec3 filmColor(vec3 c, FilmP p) {
+  c = clamp(c, 0.0, 1.0);
+  float k = p.contrast - 1.0;
+  if (k != 0.0) { vec3 s = c*c*(3.0-2.0*c); c += (s - c) * k; }
+  c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / p.gamma));
+  c *= p.gain;
+  c.r *= 1.0 + p.temp*0.20; c.b *= 1.0 - p.temp*0.20;
+  c.g *= 1.0 + p.tint*0.15; c.r *= 1.0 - p.tint*0.07; c.b *= 1.0 - p.tint*0.07;
+  float l = clamp(dot(c, vec3(0.299,0.587,0.114)), 0.0, 1.0);
+  c = vec3(l) + (c - vec3(l)) * p.sat;
+  float wS = pow(1.0 - l, 1.5); float wH = pow(l, 1.5);
+  c *= vec3(1.0) + (p.sTint - vec3(1.0))*wS + (p.hTint - vec3(1.0))*wH;
+  c += vec3(p.lift * (1.0 - l));
+  if (p.duo > 0.5) { float l2 = clamp(dot(c, vec3(0.299,0.587,0.114)), 0.0, 1.0); c = p.duoA + (p.duoB - p.duoA)*l2; }
+  return clamp(c, 0.0, 1.0);
+}`;
+
+  // Passata 1: colore + soglia alte luci (base della halation).
+  const p1 = header + /* glsl */ `
+void main() {
+  FilmP p = loadFilm(u_stock);
+  vec3 c = filmColor(texture(u_img, vUv).rgb, p);
+  float luma = dot(c, vec3(0.299,0.587,0.114));
+  float HT = 0.7255;
+  fragColor = (luma > HT) ? vec4(c * ((luma - HT) / (1.0 - HT)), 1.0) : vec4(0.0,0.0,0.0,1.0);
+}`;
+
+  // Passata 2: blur orizzontale.
+  const p2 = header + /* glsl */ `
+void main() {
+  FilmP p = loadFilm(u_stock);
+  float R = max(1.0, floor(p.halRadius * resolution.x + 0.5));
+  int col = int(floor(vUv.x * resolution.x));
+  vec3 sum = vec3(0.0); float n = 0.0;
+  for (int d = -40; d <= 40; d++) {
+    int ix = col + d;
+    if (abs(float(d)) > R || ix < 0 || float(ix) > resolution.x - 1.0) continue;
+    sum += texture(u_img, vec2((float(ix) + 0.5) / resolution.x, vUv.y)).rgb;
+    n += 1.0;
+  }
+  fragColor = vec4(sum / max(n, 1.0), 1.0);
+}`;
+
+  // Passata 3: blur verticale.
+  const p3 = header + /* glsl */ `
+void main() {
+  FilmP p = loadFilm(u_stock);
+  float R = max(1.0, floor(p.halRadius * resolution.x + 0.5));
+  int row = int(floor((1.0 - vUv.y) * resolution.y));
+  vec3 sum = vec3(0.0); float n = 0.0;
+  for (int d = -40; d <= 40; d++) {
+    int iy = row + d;
+    if (abs(float(d)) > R || iy < 0 || float(iy) > resolution.y - 1.0) continue;
+    sum += texture(u_img, vec2(vUv.x, 1.0 - (float(iy) + 0.5) / resolution.y)).rgb;
+    n += 1.0;
+  }
+  fragColor = vec4(sum / max(n, 1.0), 1.0);
+}`;
+
+  // Passata 4: colore (per la fusione) + halation + grana.
+  const p4 = header + /* glsl */ `
+float fhash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() {
+  FilmP p = loadFilm(u_stock);
+  vec3 base = texture(u_src, vUv).rgb;
+  vec3 c = mix(base, filmColor(base, p), clamp(u_intensity / 100.0, 0.0, 1.0));
+  vec3 h = texture(u_img, vUv).rgb;
+  vec3 glow = h * p.halTint * (p.halAmt * u_halation / 100.0);
+  if (max(max(glow.r, glow.g), glow.b) > (1.0 / 255.0)) c = min(vec3(1.0), c + glow);
+  float gAmt = p.grain * (u_grain / 100.0) * 0.10;
+  if (gAmt > 0.001) {
+    float B = max(1.0, floor(p.grainSize * resolution.x + 0.5));
+    vec2 blk = floor(vUv * resolution / B);
+    float n = (fhash(blk) - 0.5) * gAmt;
+    c = clamp(c + n, 0.0, 1.0);
+  }
+  fragColor = vec4(c, 1.0);
+}`;
+
+  return { id: 'film_stock', passes: [p1, p2, p3, p4] };
+}
 
 /**
  * Effetti dove la GPU conviene davvero (loop per-pixel pesanti). Serve alla
@@ -464,4 +582,5 @@ export const GPU_WORTH_IT: ReadonlySet<string> = new Set([
   'glass',
   'zone_grain',
   'paper_receipt',
+  'film_stock',
 ]);
