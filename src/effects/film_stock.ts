@@ -184,12 +184,15 @@ export const filmStockEffect: EffectDefinition = {
       const B = Math.max(1, Math.round(p.grainSize * width));
       for (let by = 0; by < height; by += B) {
         for (let bx = 0; bx < width; bx += B) {
-          const noise = (Math.random() - 0.5) * 255 * gAmt * 0.10;
+          const noise = (Math.random() - 0.5) * 255 * gAmt * 0.16;
           const yEnd = Math.min(by + B, height), xEnd = Math.min(bx + B, width);
           for (let y = by; y < yEnd; y++) {
             let i = (y * width + bx) * 4;
             for (let x = bx; x < xEnd; x++, i += 4) {
-              d[i] = cl(d[i] + noise); d[i + 1] = cl(d[i + 1] + noise); d[i + 2] = cl(d[i + 2] + noise);
+              const l = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) / 255;
+              const w = 0.4 + 0.6 * (1 - Math.abs(2 * l - 1));
+              const n = noise * w;
+              d[i] = cl(d[i] + n); d[i + 1] = cl(d[i + 1] + n); d[i + 2] = cl(d[i + 2] + n);
             }
           }
         }

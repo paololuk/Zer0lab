@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
   <meta charset="utf-8" />
-  <title>Zer0lab — Film Stock (foglio di contatto)</title>
+  <title>Zer0lab — Film Stock (ritagli 1:1 + grana ×4)</title>
   <style>
     body { background:#0c0a09; color:#e7e5e4; font:13px ui-monospace,Menlo,monospace; padding:12px; }
     h2 { color:#f59e0b; margin:0 0 8px; }
@@ -11,86 +11,99 @@
   </style>
 </head>
 <body>
-  <h2>Zer0lab — Film Stock · foglio di contatto (15 profili, colore + grana + halation)</h2>
-  <small>sorgente: test_ref · sotto: tabella di patch di colori noti (solo colore)</small>
+  <h2>Zer0lab — Film Stock · ritagli 1:1 + grana ×4</h2>
+  <small>sopra: ritagli a pixel nativi · mezzo: grana ×4 · sotto: patch (colore)</small>
   <div id="sheet"></div>
   <script type="module">
     import('/src/effects/film_stock.ts?t=' + Date.now())
       .then((mod) => {
         const img = new Image();
         img.onload = () => render(img, mod);
-        img.onerror = () => { document.body.innerHTML += '<p>immagine non caricata (manca public/test_ref.jpg?)</p>'; };
+        img.onerror = () => { document.body.innerHTML += '<p>immagine non caricata (public/test_ref.jpg?)</p>'; };
         img.src = '/test_ref.jpg';
       })
       .catch((e) => { document.body.innerHTML += '<pre>errore import: ' + e + '</pre>'; });
 
     const PATCHES = [
-      ['pelle chiara', [0.94, 0.80, 0.72]], ['pelle media', [0.78, 0.60, 0.50]],
-      ['cielo', [0.45, 0.62, 0.85]], ['vegetazione', [0.35, 0.45, 0.25]],
-      ['grigio 18%', [0.18, 0.18, 0.18]], ['grigio 50%', [0.50, 0.50, 0.50]],
+      ['pelle', [0.78, 0.60, 0.50]], ['cielo', [0.45, 0.62, 0.85]],
+      ['verde', [0.35, 0.45, 0.25]], ['grigio', [0.50, 0.50, 0.50]],
       ['bianco', [0.95, 0.95, 0.95]], ['nero', [0.05, 0.05, 0.05]],
       ['rosso', [0.80, 0.15, 0.15]], ['arancio', [0.90, 0.55, 0.15]],
-      ['giallo', [0.90, 0.85, 0.20]], ['verde', [0.20, 0.60, 0.30]],
       ['blu', [0.20, 0.35, 0.80]], ['magenta', [0.75, 0.20, 0.60]],
     ];
+    const ZOOM_IDS = ['bn400', 'ambra400', 'cine800t', 'scaduta90', 'xpro200'];
 
     function render(img, mod) {
       const { FILM_PROFILES, applyFilmProfile, filmStockEffect } = mod;
-      const tw = 240, th = 360, cols = 4, pad = 22;
+      const CW = 280, cols = 4, pad = 20;
       const items = [{ name: 'ORIGINALE', id: null }, ...FILM_PROFILES.map(p => ({ name: p.name, id: p.id }))];
-      const catRows = Math.ceil(items.length / cols);
-      const catH = catRows * (th + pad);
+      const rows = Math.ceil(items.length / cols);
+      const gridH = rows * (CW + pad);
 
-      const sq = 26, patchRows = items.length, chartH = patchRows * (sq + 4) + 8;
-      const chartW = PATCHES.length * (sq + 2) + 150;
+      const renderW = 560;
+      const renderH = Math.max(CW + 2, Math.round(renderW * img.height / img.width));
+      const sx = Math.max(0, Math.floor((renderW - CW) / 2));
+      const sy = Math.max(0, Math.floor((renderH - CW) / 2));
+
+      const sq = 24, chartH = items.length * (sq + 4) + 8, chartW = PATCHES.length * (sq + 2) + 90;
+      const zOld = 90, zoomW = ZOOM_IDS.length * (CW + 12);
+      const zoomH = CW + 24;
 
       const c = document.createElement('canvas');
-      c.width = Math.max(cols * tw, chartW);
-      c.height = catH + chartH + 20;
+      c.width = Math.max(cols * CW, chartW, zoomW);
+      c.height = gridH + zoomH + chartH + 40;
       const x = c.getContext('2d');
       x.fillStyle = '#111'; x.fillRect(0, 0, c.width, c.height);
 
-      // --- A) griglia col soggetto (effetto COMPLETO: colore + grana + halation) ---
+      const tmps = [];
       items.forEach((it, i) => {
-        const cx = (i % cols) * tw, cy = Math.floor(i / cols) * (th + pad);
-        if (it.id) {
-          const tmp = document.createElement('canvas'); tmp.width = tw; tmp.height = th;
-          const tc = tmp.getContext('2d', { willReadFrequently: true });
-          tc.drawImage(img, 0, 0, tw, th);
-          filmStockEffect.apply(tc, tw, th, { stock: it.id, intensity: 100, grain: 100, halation: 100 });
-          x.drawImage(tmp, cx, cy);
-        } else {
-          x.drawImage(img, cx, cy, tw, th);
-        }
+        const cx = (i % cols) * CW, cy = Math.floor(i / cols) * (CW + pad);
+        const tmp = document.createElement('canvas'); tmp.width = renderW; tmp.height = renderH;
+        const tc = tmp.getContext('2d', { willReadFrequently: true });
+        tc.drawImage(img, 0, 0, renderW, renderH);
+        if (it.id) filmStockEffect.apply(tc, renderW, renderH, { stock: it.id, intensity: 100, grain: 100, halation: 100 });
+        tmps[i] = tmp;
+        x.drawImage(tmp, sx, sy, CW, CW, cx, cy, CW, CW);
         x.fillStyle = '#f59e0b'; x.font = '13px ui-monospace,Menlo,monospace';
-        x.fillText(i + '  ' + it.name, cx + 6, cy + th + 15);
+        x.fillText(i + '  ' + it.name, cx + 6, cy + CW + 14);
       });
 
-      // --- B) tabella di patch (solo COLORE) ---
-      const chartY = catH + 20;
+      // --- GRANA ×4 (ingrandimento nearest-neighbor di 70x70 pixel) ---
+      const zY = gridH + 22;
+      x.fillStyle = '#f59e0b'; x.font = '13px ui-monospace,Menlo,monospace';
+      x.fillText('GRANA ×4 (pixel reali ingranditi)', 6, zY - 6);
+      ZOOM_IDS.forEach((zid, k) => {
+        const i = items.findIndex(it => it.id === zid);
+        if (i < 0) return;
+        const zx0 = Math.floor(renderW / 2) - 35, zy0 = Math.floor(renderH / 2) - 35;
+        const dx = k * (CW + 12);
+        x.imageSmoothingEnabled = false;
+        x.drawImage(tmps[i], zx0, zy0, 70, 70, dx, zY, CW, CW);
+        x.imageSmoothingEnabled = true;
+        x.fillStyle = '#f59e0b'; x.font = '12px ui-monospace,Menlo,monospace';
+        x.fillText(items[i].name, dx + 4, zY + CW + 15);
+      });
+
+      // --- patch (colore) ---
+      const chartY = zY + zoomH + 12;
       items.forEach((it, r) => {
         const y0 = chartY + r * (sq + 4);
         const prof = it.id ? FILM_PROFILES.find(p => p.id === it.id) : null;
         x.fillStyle = '#f59e0b'; x.font = '12px ui-monospace,Menlo,monospace';
-        x.fillText(it.name, 6, y0 + sq - 8);
+        x.fillText(it.name.slice(0, 11), 6, y0 + sq - 7);
         PATCHES.forEach((pg, ci) => {
           const rgb = prof ? applyFilmProfile(pg[1], prof.params) : pg[1];
-          const px = 150 + ci * (sq + 2);
+          const px = 90 + ci * (sq + 2);
           x.fillStyle = 'rgb(' + Math.round(rgb[0] * 255) + ',' + Math.round(rgb[1] * 255) + ',' + Math.round(rgb[2] * 255) + ')';
           x.fillRect(px, y0, sq, sq);
           x.strokeStyle = '#292524'; x.strokeRect(px + 0.5, y0 + 0.5, sq, sq);
         });
       });
-      x.fillStyle = '#78716c'; x.font = '11px ui-monospace,Menlo,monospace';
-      PATCHES.forEach((pg, ci) => x.fillText(pg[0].split(' ')[0], 150 + ci * (sq + 2), chartY - 6));
 
       const holder = document.getElementById('sheet');
-      holder.innerHTML = '';
-      holder.appendChild(c);
+      holder.innerHTML = ''; holder.appendChild(c);
       window.__contactSheet = c;
-      try {
-        fetch('http://127.0.0.1:8777/png', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: c.toDataURL('image/png') });
-      } catch (e) {}
+      try { fetch('http://127.0.0.1:8777/png', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: c.toDataURL('image/png') }); } catch (e) {}
     }
   </script>
 </body>

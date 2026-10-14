@@ -554,12 +554,14 @@ void main() {
   vec3 h = texture(u_img, vUv).rgb;
   vec3 glow = h * p.halTint * (p.halAmt * u_halation / 100.0);
   if (max(max(glow.r, glow.g), glow.b) > (1.0 / 255.0)) c = min(vec3(1.0), c + glow);
-  float gAmt = p.grain * (u_grain / 100.0) * 0.10;
+  float gAmt = p.grain * (u_grain / 100.0) * 0.16;
   if (gAmt > 0.001) {
     float B = max(1.0, floor(p.grainSize * resolution.x + 0.5));
     vec2 blk = floor(vUv * resolution / B);
     float n = (fhash(blk) - 0.5) * gAmt;
-    c = clamp(c + n, 0.0, 1.0);
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    float w = 0.4 + 0.6 * (1.0 - abs(2.0*l - 1.0));
+    c = clamp(c + n * w, 0.0, 1.0);
   }
   fragColor = vec4(c, 1.0);
 }`;
