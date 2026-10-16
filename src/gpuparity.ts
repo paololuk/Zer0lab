@@ -98,6 +98,12 @@ const CASES: { name: string; stack: LayerSpec[] }[] = [
   { name: 'film_stock Cine 800T (+halation)', stack: [
     { effectId: 'film_stock', enabled: true, blendMode: 'normal', opacity: 1, params: { stock: 'cine800t', intensity: 100, grain: 0, halation: 100 } },
   ] },
+  { name: 'film_stock B/N 400 push +2', stack: [
+    { effectId: 'film_stock', enabled: true, blendMode: 'normal', opacity: 1, params: { stock: 'bn400', intensity: 100, tiraggio: 2, grain: 0, halation: 0 } },
+  ] },
+  { name: 'film_stock Cine 800T pull -1', stack: [
+    { effectId: 'film_stock', enabled: true, blendMode: 'normal', opacity: 1, params: { stock: 'cine800t', intensity: 100, tiraggio: -1, grain: 0, halation: 0 } },
+  ] },
 ];
 
 async function timeBest(backend: 'canvas' | 'gpu', source: HTMLImageElement, stack: LayerSpec[], reps: number): Promise<{ ms: number; stats: RenderStats }> {

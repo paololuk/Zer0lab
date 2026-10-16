@@ -34,7 +34,7 @@
     const ZOOM_IDS = ['bn400', 'ambra400', 'cine800t', 'scaduta90', 'xpro200'];
 
     function render(img, mod) {
-      const { FILM_PROFILES, applyFilmProfile, filmStockEffect } = mod;
+      const { FILM_PROFILES, applyFilmProfile, filmStockEffect, BASE_ISO } = mod;
       const CW = 280, cols = 4, pad = 20;
       const items = [{ name: 'ORIGINALE', id: null }, ...FILM_PROFILES.map(p => ({ name: p.name, id: p.id }))];
       const rows = Math.ceil(items.length / cols);
@@ -48,10 +48,13 @@
       const sq = 24, chartH = items.length * (sq + 4) + 8, chartW = PATCHES.length * (sq + 2) + 90;
       const zOld = 90, zoomW = ZOOM_IDS.length * (CW + 12);
       const zoomH = CW + 24;
+      const PUSH_STOPS = [-2, -1, 0, 1, 2, 3];
+      const pushW = PUSH_STOPS.length * (CW + 12);
+      const pushH = CW + 24;
 
       const c = document.createElement('canvas');
-      c.width = Math.max(cols * CW, chartW, zoomW);
-      c.height = gridH + zoomH + chartH + 40;
+      c.width = Math.max(cols * CW, chartW, zoomW, pushW);
+      c.height = gridH + zoomH + pushH + chartH + 40;
       const x = c.getContext('2d');
       x.fillStyle = '#111'; x.fillRect(0, 0, c.width, c.height);
 
@@ -84,8 +87,24 @@
         x.fillText(items[i].name, dx + 4, zY + CW + 15);
       });
 
+      // --- TIRAGGIO (push/pull) su B/N 400: grana, contrasto, alte luci sfondate ---
+      const pushY = zY + zoomH + 8;
+      x.fillStyle = '#f59e0b'; x.font = '13px ui-monospace,Menlo,monospace';
+      x.fillText('TIRAGGIO (push/pull) · B/N 400', 6, pushY - 6);
+      PUSH_STOPS.forEach((stop, k) => {
+        const tmp = document.createElement('canvas'); tmp.width = renderW; tmp.height = renderH;
+        const tc = tmp.getContext('2d', { willReadFrequently: true });
+        tc.drawImage(img, 0, 0, renderW, renderH);
+        filmStockEffect.apply(tc, renderW, renderH, { stock: 'bn400', intensity: 100, tiraggio: stop, grain: 100, halation: 100 });
+        const dx = k * (CW + 12);
+        x.drawImage(tmp, sx, sy, CW, CW, dx, pushY, CW, CW);
+        const iso = Math.round((BASE_ISO['bn400'] || 400) * Math.pow(2, stop));
+        x.fillStyle = '#f59e0b'; x.font = '12px ui-monospace,Menlo,monospace';
+        x.fillText((stop >= 0 ? '+' : '') + stop + ' stop · ISO ' + iso, dx + 4, pushY + CW + 15);
+      });
+
       // --- patch (colore) ---
-      const chartY = zY + zoomH + 12;
+      const chartY = pushY + pushH + 12;
       items.forEach((it, r) => {
         const y0 = chartY + r * (sq + 4);
         const prof = it.id ? FILM_PROFILES.find(p => p.id === it.id) : null;

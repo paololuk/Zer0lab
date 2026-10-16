@@ -2,6 +2,9 @@ node_modules/
 .DS_Store
 *.log
 
+# Cartella di lavoro locale (telemetria banchi, temporanei)
+.scratch/
+
 # Immagini di test locali (non committare: copyright)
 public/test_ref.jpg
 public/test_*.jpg

@@ -75,6 +75,13 @@ const P = (
 const GH = (grain: number, grainSize: number, halAmt: number, halRadius: number, halTint: [number, number, number]) =>
   ({ grain, grainSize, halAmt, halRadius, halTint });
 
+/** ISO di base di ogni profilo (il tiraggio è in stop: ISO effettivo = base · 2^stop). */
+export const BASE_ISO: Record<string, number> = {
+  ambra400: 400, verde400h: 400, rosso100: 100, ambra160: 160, cine800t: 800, cine250d: 250,
+  diacromo64: 64, dianeutra100: 100, scaduta90: 100, xpro200: 200, redscale100: 100,
+  istantanea: 640, bn400: 400, ciano: 100, sepia: 100,
+};
+
 /** I 15 profili (bozza d'autore — da rifinire a occhio). */
 export const FILM_PROFILES: FilmProfile[] = [
   // --- Negativi colore ---
@@ -115,6 +122,7 @@ export const filmStockEffect: EffectDefinition = {
       options: FILM_PROFILES.map((p) => ({ label: `${p.name} — ${p.family}`, value: p.id })),
     },
     intensity: { id: 'intensity', label: 'Intensità profilo (%)', type: 'slider', min: 0, max: 100, step: 1, default: 100 },
+    tiraggio: { id: 'tiraggio', label: 'Tiraggio (stop · ISO ×2)', type: 'slider', min: -3, max: 3, step: 0.5, default: 0 },
     grain: { id: 'grain', label: 'Grana (%)', type: 'slider', min: 0, max: 200, step: 5, default: 100 },
     halation: { id: 'halation', label: 'Halation (%)', type: 'slider', min: 0, max: 200, step: 5, default: 100 },
   },
@@ -125,16 +133,24 @@ export const filmStockEffect: EffectDefinition = {
     const p = prof.params;
 
     const mix = Math.min(1, Math.max(0, (Number(params.intensity) ?? 100) / 100));
-    const grainMul = Math.min(2, Math.max(0, (Number(params.grain) ?? 100) / 100));
     const halMul = Math.min(2, Math.max(0, (Number(params.halation) ?? 100) / 100));
+    const push = Math.max(-3, Math.min(3, Number(params.tiraggio) || 0));
+
+    // TIRAGGIO (push/pull): più contrasto, più grana, saturazione e alte luci che sfondano.
+    const grainPush = Math.max(0, 1 + Math.max(push, 0) * 0.65 + Math.min(push, 0) * 0.35);
+    const grainMul = Math.min(2, Math.max(0, (Number(params.grain) ?? 100) / 100)) * grainPush;
+    const pp: FilmParams = { ...p, contrast: p.contrast + push * 0.12, sat: Math.max(0, p.sat + push * 0.06) };
+    const blow = Math.max(0, push) * 0.13;
+    const smooth = (x: number) => { const t = Math.min(1, Math.max(0, (x - 0.6) / 0.4)); return t * t * (3 - 2 * t); };
 
     const imgData = ctx.getImageData(0, 0, width, height);
     const d = imgData.data;
     const cl = (x: number) => (x < 0 ? 0 : x > 255 ? 255 : x);
 
-    // 1) COLORE
+    // 1) COLORE (+ tiraggio)
     for (let i = 0; i < d.length; i += 4) {
-      const o = applyFilmProfile([d[i] / 255, d[i + 1] / 255, d[i + 2] / 255], p);
+      let o = applyFilmProfile([d[i] / 255, d[i + 1] / 255, d[i + 2] / 255], pp);
+      if (blow > 0) o = [o[0] + blow * smooth(o[0]), o[1] + blow * smooth(o[1]), o[2] + blow * smooth(o[2])];
       d[i]     = cl(d[i]     * (1 - mix) + o[0] * 255 * mix);
       d[i + 1] = cl(d[i + 1] * (1 - mix) + o[1] * 255 * mix);
       d[i + 2] = cl(d[i + 2] * (1 - mix) + o[2] * 255 * mix);

@@ -487,18 +487,19 @@ FilmP loadFilm(int s) {
 }
 vec3 filmColor(vec3 c, FilmP p) {
   c = clamp(c, 0.0, 1.0);
-  float k = p.contrast - 1.0;
+  float k = (p.contrast + u_tiraggio * 0.12) - 1.0;
   if (k != 0.0) { vec3 s = c*c*(3.0-2.0*c); c += (s - c) * k; }
   c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / p.gamma));
   c *= p.gain;
   c.r *= 1.0 + p.temp*0.20; c.b *= 1.0 - p.temp*0.20;
   c.g *= 1.0 + p.tint*0.15; c.r *= 1.0 - p.tint*0.07; c.b *= 1.0 - p.tint*0.07;
   float l = clamp(dot(c, vec3(0.299,0.587,0.114)), 0.0, 1.0);
-  c = vec3(l) + (c - vec3(l)) * p.sat;
+  c = vec3(l) + (c - vec3(l)) * max(0.0, p.sat + u_tiraggio * 0.06);
   float wS = pow(1.0 - l, 1.5); float wH = pow(l, 1.5);
   c *= vec3(1.0) + (p.sTint - vec3(1.0))*wS + (p.hTint - vec3(1.0))*wH;
   c += vec3(p.lift * (1.0 - l));
   if (p.duo > 0.5) { float l2 = clamp(dot(c, vec3(0.299,0.587,0.114)), 0.0, 1.0); c = p.duoA + (p.duoB - p.duoA)*l2; }
+  c += max(u_tiraggio, 0.0) * 0.13 * smoothstep(vec3(0.6), vec3(1.0), c); // tiraggio: alte luci sfondano
   return clamp(c, 0.0, 1.0);
 }`;
 
@@ -554,7 +555,7 @@ void main() {
   vec3 h = texture(u_img, vUv).rgb;
   vec3 glow = h * p.halTint * (p.halAmt * u_halation / 100.0);
   if (max(max(glow.r, glow.g), glow.b) > (1.0 / 255.0)) c = min(vec3(1.0), c + glow);
-  float gAmt = p.grain * (u_grain / 100.0) * 0.16;
+  float gAmt = p.grain * (u_grain / 100.0) * 0.16 * max(0.0, 1.0 + max(u_tiraggio, 0.0)*0.65 + min(u_tiraggio, 0.0)*0.35);
   if (gAmt > 0.001) {
     float B = max(1.0, floor(p.grainSize * resolution.x + 0.5));
     vec2 blk = floor(vUv * resolution / B);
