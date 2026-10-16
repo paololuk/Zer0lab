@@ -137,9 +137,9 @@ export const filmStockEffect: EffectDefinition = {
     const push = Math.max(-3, Math.min(3, Number(params.tiraggio) || 0));
 
     // TIRAGGIO (push/pull): più contrasto, più grana, saturazione e alte luci che sfondano.
-    const grainPush = Math.max(0, 1 + Math.max(push, 0) * 0.65 + Math.min(push, 0) * 0.35);
+    const grainPush = Math.max(0, 1 + Math.max(push, 0) * 0.30 + Math.min(push, 0) * 0.30);
     const grainMul = Math.min(2, Math.max(0, (Number(params.grain) ?? 100) / 100)) * grainPush;
-    const pp: FilmParams = { ...p, contrast: p.contrast + push * 0.12, sat: Math.max(0, p.sat + push * 0.06) };
+    const pp: FilmParams = { ...p, contrast: p.contrast + push * 0.12, sat: Math.max(0, p.sat * (1 + push * 0.06)) };
     const blow = Math.max(0, push) * 0.13;
     const smooth = (x: number) => { const t = Math.min(1, Math.max(0, (x - 0.6) / 0.4)); return t * t * (3 - 2 * t); };
 
