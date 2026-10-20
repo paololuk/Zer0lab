@@ -5,6 +5,7 @@ export const halationEffect: EffectDefinition = {
   name: 'Cinematic Film Halation & Glow',
   description: 'Simulates traditional analog film halation where bright highlights bleed soft red/orange organic glows.',
   category: 'texture',
+  darkroom: true,
   parameters: {
     threshold: {
       id: 'threshold',

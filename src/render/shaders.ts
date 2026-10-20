@@ -616,6 +616,44 @@ void main() {
     ],
   },
 
+  // Maschera locale dodge/burn: esposizione per-pixel dentro un'ellisse morbida.
+  dodge_burn: {
+    id: 'dodge_burn',
+    passes: [/* glsl */ `
+void main() {
+  vec3 c = texture(u_img, vUv).rgb;
+  float s = clamp(u_stops, -3.0, 3.0);
+  if (abs(s) < 0.0001) { fragColor = vec4(c, 1.0); return; }
+
+  float x = vUv.x * resolution.x;
+  float y = (1.0 - vUv.y) * resolution.y;
+  float cx = (u_centerX / 100.0) * resolution.x;
+  float cy = (u_centerY / 100.0) * resolution.y;
+  float rx = max(1.0, (u_radiusX / 100.0) * resolution.x);
+  float ry = max(1.0, (u_radiusY / 100.0) * resolution.y);
+  float a = radians(u_angle);
+  float ca = cos(a);
+  float sa = sin(a);
+
+  vec2 d = vec2(x - cx, y - cy);
+  vec2 r = vec2(d.x * ca + d.y * sa, -d.x * sa + d.y * ca);
+  float dist = sqrt((r.x / rx) * (r.x / rx) + (r.y / ry) * (r.y / ry));
+
+  float feather = clamp(u_feather / 100.0, 0.0, 1.0);
+  float inner = 1.0 - feather;
+  float w = 0.0;
+  if (dist <= inner) {
+    w = 1.0;
+  } else if (dist < 1.0) {
+    float t = (1.0 - dist) / max(feather, 1e-4);
+    w = t * t * (3.0 - 2.0 * t);
+  }
+
+  float gain = pow(2.0, s * w);
+  fragColor = vec4(clamp(c * gain, 0.0, 1.0), 1.0);
+}`],
+  },
+
   // Film Stock: colore + grana + halation (4 passate), generato dai profili.
   film_stock: buildFilmStock(),
 };

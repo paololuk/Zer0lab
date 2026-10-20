@@ -15,6 +15,7 @@ import { halationEffect } from './halation';
 import { pixelSortEffect } from './pixel_sort';
 import { zoneGrainEffect } from './zone_grain';
 import { filmStockEffect } from './film_stock';
+import { dodgeBurnEffect } from './dodge_burn';
 import { bleachBypassEffect } from './bleach_bypass';
 
 export const effectsRegistry: Record<string, EffectDefinition> = {
@@ -34,5 +35,6 @@ export const effectsRegistry: Record<string, EffectDefinition> = {
   halation: halationEffect,
   pixel_sort: pixelSortEffect,
   zone_grain: zoneGrainEffect,
-  film_stock: filmStockEffect
+  film_stock: filmStockEffect,
+  dodge_burn: dodgeBurnEffect
 };

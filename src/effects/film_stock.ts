@@ -147,6 +147,7 @@ export const filmStockEffect: EffectDefinition = {
   name: 'Film Stock (emulazione pellicola)',
   description: 'Profili pellicola parametrici: colore + grana + halation. Negativo, diapositiva, expired, cross-process, B/N, processi alternativi.',
   category: 'color',
+  darkroom: true,
   parameters: {
     stock: {
       id: 'stock',

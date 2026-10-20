@@ -5,6 +5,7 @@ export const zoneGrainEffect: EffectDefinition = {
   name: 'Zone-Based Film Grain',
   description: 'Independent stochastic silver halide grain distribution for Shadows, Midtones, and Highlights.',
   category: 'texture',
+  darkroom: true,
   parameters: {
     shadowsGrain: { id: 'shadowsGrain', label: 'Shadows Grain', type: 'slider', min: 0, max: 80, step: 2, default: 30 },
     midtonesGrain: { id: 'midtonesGrain', label: 'Midtones Grain', type: 'slider', min: 0, max: 80, step: 2, default: 15 },

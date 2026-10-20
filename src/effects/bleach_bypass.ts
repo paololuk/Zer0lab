@@ -5,6 +5,7 @@ export const bleachBypassEffect: EffectDefinition = {
   name: 'Chemical Bleach Bypass',
   description: 'Simulates the aggressive film silver retention process: high contrast, desaturated hues, and crushed metallic shadows.',
   category: 'color',
+  darkroom: true,
   parameters: {
     amount: { id: 'amount', label: 'Silver Retention (%)', type: 'slider', min: 0, max: 100, step: 1, default: 80 },
     contrast: { id: 'contrast', label: 'Silver Contrast', type: 'slider', min: 1.0, max: 2.5, step: 0.1, default: 1.5 },

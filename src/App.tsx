@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState, useMemo } from 'react';
-import { Sliders, RefreshCw, Download, Image as ImageIcon, Sparkles, Plus, Trash2, ArrowUp, ArrowDown, Eye, EyeOff, Layers, Bookmark, Check, HelpCircle, X, Shuffle, ZoomIn, ZoomOut, Maximize2, Video } from 'lucide-react';
+import { Sliders, RefreshCw, Download, Image as ImageIcon, Sparkles, Plus, Trash2, ArrowUp, ArrowDown, Eye, EyeOff, Layers, Bookmark, Check, HelpCircle, X, Shuffle, ZoomIn, ZoomOut, Maximize2, Video, FlaskConical } from 'lucide-react';
 import { effectsRegistry } from './effects/registry';
 import { VideoDatamosh } from './components/VideoDatamosh';
 import { embedSecret, extractSecret, SecretPayload } from './lib/steganography';
@@ -171,7 +171,6 @@ export default function App() {
   const [savedPresets, setSavedPresets] = useState<Record<string, StackPreset>>({});
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
   const [showVideoDatamosh, setShowVideoDatamosh] = useState<boolean>(false);
-  const [safelightMode, setSafelightMode] = useState<boolean>(false);
   const [isVaultOpen, setIsVaultOpen] = useState<boolean>(false);
   const [vaultPayload, setVaultPayload] = useState<SecretPayload | null>(null);
   const [vaultMode, setVaultMode] = useState<'embed' | 'extract'>('embed');
@@ -179,6 +178,7 @@ export default function App() {
   const [vaultExtractedPayload, setVaultExtractedPayload] = useState<SecretPayload | null>(null);
   const [vaultIntegrityStatus, setVaultIntegrityStatus] = useState<{ checked: boolean; valid: boolean; hash?: string } | null>(null);
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
+  const [isFixOpen, setIsFixOpen] = useState<boolean>(false);
   const [exportFileName, setExportFileName] = useState<string>('zer0lab_master');
   const [exportFormat, setExportFormat] = useState<string>('image/jpeg');
   const [exportQuality, setExportQuality] = useState<number>(92);
@@ -222,6 +222,9 @@ export default function App() {
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const maskOverlayRef = useRef<HTMLCanvasElement | null>(null);
+  const maskDragging = useRef(false);
+  const [maskDrag, setMaskDrag] = useState<boolean>(false);
 
   // Load custom presets from localStorage on mount
   useEffect(() => {
@@ -322,7 +325,7 @@ export default function App() {
   };
 
   const updateSelectedParam = (paramKey: string, val: any) => {
-    setStack(stack.map(s => {
+    setStack(prev => prev.map(s => {
       if (s.instanceId !== selectedInstanceId) return s;
       return {
         ...s,
@@ -444,47 +447,116 @@ export default function App() {
     setIsExportOpen(false);
   };
 
+  const handleFix = async () => {
+    if (!originalImage || stack.length === 0) return;
+    const longest = Math.max(originalImage.width, originalImage.height);
+    if (longest > MAX_CANVAS_SIDE) {
+      setIsFixOpen(false);
+      setVaultNotice({ type: 'error', message: t('msg.imageTooLarge', { longest, max: MAX_CANVAS_SIDE }) });
+      return;
+    }
+
+    const out = document.createElement('canvas');
+    renderStack(out, { source: originalImage, stack, dev, scale: 1, backend: 'auto' });
+    const blob = await new Promise<Blob | null>((res) => out.toBlob(res, 'image/png'));
+    out.width = 0;
+    out.height = 0;
+
+    if (!blob) {
+      setIsFixOpen(false);
+      setVaultNotice({ type: 'error', message: t('msg.fixFailed') });
+      return;
+    }
+
+    const url = URL.createObjectURL(blob);
+    setImageSrc(prev => {
+      if (prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+      return url;
+    });
+    setStack([]);
+    setSelectedInstanceId('');
+    setDevExposure(0);
+    setDevBrightness(0);
+    setDevContrast(0);
+    setDevHighlights(0);
+    setDevShadows(0);
+    setDevRotation(0);
+    setDevCurve('linear');
+    setIsFixOpen(false);
+    setVaultNotice({ type: 'success', message: t('msg.fixed') });
+  };
+
   const selectedItem = stack.find(s => s.instanceId === selectedInstanceId);
   const selectedEffectDef = selectedItem ? effectsRegistry[selectedItem.effectId] : null;
+  const maskActive = selectedEffectDef?.id === 'dodge_burn' && maskDrag;
 
-  const headerBtn = `h-7 flex items-center justify-center gap-1 rounded border px-2 text-[11px] font-semibold transition ${
-    safelightMode
-      ? 'bg-red-900/50 border-red-700 text-red-200 hover:bg-red-900'
-      : 'bg-stone-800 border-stone-700 text-stone-300 hover:bg-stone-700'
-  }`;
+  const applyMaskPoint = (e: React.MouseEvent) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const r = canvas.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const u = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    const v = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+    updateSelectedParam('centerX', Math.round(u * 100));
+    updateSelectedParam('centerY', Math.round(v * 100));
+  };
+
+  useEffect(() => {
+    const overlay = maskOverlayRef.current;
+    const main = canvasRef.current;
+    if (!overlay || !main) return;
+    const w = main.clientWidth;
+    const h = main.clientHeight;
+    if (!w || !h) return;
+    if (overlay.width !== w || overlay.height !== h) {
+      overlay.width = w;
+      overlay.height = h;
+    }
+    const g = overlay.getContext('2d');
+    if (!g) return;
+    g.clearRect(0, 0, w, h);
+    if (selectedEffectDef?.id !== 'dodge_burn' || !selectedItem) return;
+
+    const n = (v: any, d: number) => (Number.isFinite(Number(v)) ? Number(v) : d);
+    const p = selectedItem.params;
+    const cx = (n(p.centerX, 50) / 100) * w;
+    const cy = (n(p.centerY, 50) / 100) * h;
+    const rx = Math.max(1, (n(p.radiusX, 30) / 100) * w);
+    const ry = Math.max(1, (n(p.radiusY, 30) / 100) * h);
+    const a = (n(p.angle, 0) * Math.PI) / 180;
+
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(a);
+    g.strokeStyle = 'rgba(245,158,11,0.95)';
+    g.lineWidth = 1.5;
+    g.setLineDash([6, 4]);
+    g.beginPath();
+    g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    g.stroke();
+    g.setLineDash([]);
+    g.beginPath();
+    g.moveTo(-5, 0); g.lineTo(5, 0);
+    g.moveTo(0, -5); g.lineTo(0, 5);
+    g.stroke();
+    g.restore();
+  }, [selectedItem, selectedEffectDef, imageSrc]);
+
+  const headerBtn = 'h-7 flex items-center justify-center gap-1 rounded border px-2 text-[11px] font-semibold transition bg-stone-800 border-stone-700 text-stone-300 hover:bg-stone-700';
 
   return (
-    <div className={`flex h-screen font-mono select-none overflow-hidden transition-colors duration-500 ${
-      safelightMode 
-        ? 'bg-red-950/40 text-red-100' 
-        : 'bg-stone-950 text-stone-100'
-    }`}>
+    <div className="flex h-screen font-mono select-none overflow-hidden bg-stone-950 text-stone-100">
       
       {/* SIDEBAR: STACK & CONTROLS */}
-      <aside className={`w-[440px] border-r flex flex-col z-10 shrink-0 transition-colors duration-500 overflow-x-hidden box-border ${
-        safelightMode 
-          ? 'bg-red-950/90 border-red-900 text-red-100 shadow-2xl shadow-red-950/50' 
-          : 'bg-stone-900 border-stone-800'
-      }`}>
+      <aside className="w-[440px] border-r flex flex-col z-10 shrink-0 overflow-x-hidden box-border bg-stone-900 border-stone-800">
         
         {/* HEADER */}
-        <div className={`p-3 border-b flex flex-col gap-2 ${safelightMode ? 'border-red-900 bg-red-950' : 'border-stone-800'}`}>
+        <div className="p-3 border-b flex flex-col gap-2 border-stone-800">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <span className={`w-3 h-3 rounded-full animate-pulse shrink-0 ${safelightMode ? 'bg-red-500 shadow-lg shadow-red-500' : 'bg-amber-500'}`}></span>
-              <h1 className="font-bold text-sm tracking-wider truncate">ZER0LAB <span className={`text-xs font-normal ${safelightMode ? 'text-red-400' : 'text-amber-500'}`}>v1.1.5 DEVELOP</span></h1>
+              <span className="w-3 h-3 rounded-full animate-pulse shrink-0 bg-amber-500"></span>
+              <h1 className="font-bold text-sm tracking-wider truncate">ZER0LAB <span className="text-xs font-normal text-amber-500">v1.1.5 DEVELOP</span></h1>
             </div>
-            <button
-              onClick={() => setSafelightMode(!safelightMode)}
-              className={`h-7 px-2 shrink-0 rounded border transition flex items-center gap-1 text-[11px] font-semibold ${
-                safelightMode
-                  ? 'bg-red-600 text-white border-red-400 shadow-lg shadow-red-600/50 animate-pulse'
-                  : 'bg-red-950/60 hover:bg-red-900/60 text-red-400 border-red-800/60'
-              }`}
-              title={t('ui.header.safelight.title')}
-            >
-              🔴 Safelight
-            </button>
           </div>
           <div className="grid grid-cols-4 gap-1.5">
             <button onClick={() => setIsVaultOpen(true)} className={headerBtn} title={t('ui.header.vault.title')}>🕵️ Vault</button>
@@ -496,18 +568,14 @@ export default function App() {
         </div>
 
         {/* PRESETS QUICK BAR */}
-        <div className={`px-4 py-2.5 border-b flex flex-col gap-1.5 transition-colors duration-500 ${safelightMode ? 'border-red-900 bg-red-950/80 text-red-200' : 'border-stone-800 bg-stone-950/60'}`}>
-          <div className={`text-[10px] uppercase tracking-widest font-bold ${safelightMode ? 'text-red-400' : 'text-stone-400'}`}>{t('ui.presets.title')}</div>
+        <div className="px-4 py-2.5 border-b flex flex-col gap-1.5 border-stone-800 bg-stone-950/60">
+          <div className="text-[10px] uppercase tracking-widest font-bold text-stone-400">{t('ui.presets.title')}</div>
           <div className="flex flex-wrap gap-1.5">
             {Object.keys(DEFAULT_PRESETS).map(name => (
               <button 
                 key={name}
                 onClick={() => applyPreset(DEFAULT_PRESETS[name])}
-                className={`px-2 py-1 rounded text-xs border transition ${
-                  safelightMode 
-                    ? 'bg-red-900/60 hover:bg-red-800 text-red-100 border-red-700' 
-                    : 'bg-stone-800 hover:bg-amber-500/20 hover:border-amber-500/50 hover:text-amber-300 text-stone-300 border-stone-700'
-                }`}
+                className="px-2 py-1 rounded text-xs border transition bg-stone-800 hover:bg-amber-500/20 hover:border-amber-500/50 hover:text-amber-300 text-stone-300 border-stone-700"
               >
                 {name}
               </button>
@@ -516,11 +584,7 @@ export default function App() {
               <button 
                 key={name}
                 onClick={() => applyPreset(savedPresets[name])}
-                className={`px-2 py-1 rounded text-xs border transition ${
-                  safelightMode 
-                    ? 'bg-red-900/80 hover:bg-red-800 text-amber-200 border-red-600' 
-                    : 'bg-stone-800 hover:bg-cyan-500/20 hover:border-cyan-500/50 hover:text-cyan-300 text-stone-300 border-stone-700'
-                }`}
+                className="px-2 py-1 rounded text-xs border transition bg-stone-800 hover:bg-cyan-500/20 hover:border-cyan-500/50 hover:text-cyan-300 text-stone-300 border-stone-700"
                 title={t('ui.presets.personal')}
               >
                 ★ {name}
@@ -684,7 +748,10 @@ export default function App() {
                         {item.enabled ? <Eye size={14} /> : <EyeOff size={14} />}
                       </button>
                       <div className="flex flex-col truncate">
-                        <span className="text-xs font-bold truncate">{def ? (def.nameKey ? t(def.nameKey, undefined, def.name) : def.name) : item.effectId}</span>
+                        <span className="text-xs font-bold truncate flex items-center gap-1">
+                          {def?.darkroom && <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" />}
+                          {def ? (def.nameKey ? t(def.nameKey, undefined, def.name) : def.name) : item.effectId}
+                        </span>
                         <span className="text-[10px] text-stone-400 uppercase tracking-wider">
                           {item.blendMode} • {Math.round(item.opacity * 100)}%
                         </span>
@@ -722,13 +789,15 @@ export default function App() {
             </div>
 
             {/* ADD LAYER CONTROLS */}
+            <div className="text-[10px] font-mono text-stone-500">{t('ui.effects.darkroomLegend')}</div>
             <div className="flex items-center gap-2 mt-1">
               <MechanicalRoller
                 value={addEffectId}
                 onChange={(val) => setAddEffectId(val)}
                 options={Object.keys(effectsRegistry).map(k => {
                   const def = effectsRegistry[k];
-                  return { label: def.nameKey ? t(def.nameKey, undefined, def.name) : def.name, value: k };
+                  const name = def.nameKey ? t(def.nameKey, undefined, def.name) : def.name;
+                  return { label: def.darkroom ? '🔴 ' + name : name, value: k };
                 })}
                 className="flex-1"
               />
@@ -842,6 +911,22 @@ export default function App() {
                 })}
               </div>
 
+              {selectedEffectDef.id === 'dodge_burn' && (
+                <div className="flex flex-col gap-1">
+                  <button
+                    onClick={() => setMaskDrag(v => !v)}
+                    className={`w-full py-2 px-3 rounded border text-xs font-bold transition ${
+                      maskDrag
+                        ? 'bg-amber-600/30 border-amber-500 text-amber-300 shadow-[0_0_10px_rgba(245,158,11,0.2)]'
+                        : 'bg-stone-950 border-stone-800 text-stone-400 hover:border-stone-700'
+                    }`}
+                  >
+                    {maskDrag ? t('dodge.mask.on') : t('dodge.mask.move')}
+                  </button>
+                  <span className="text-[10px] text-stone-500 font-mono">{t('dodge.mask.hint')}</span>
+                  <span className="text-[10px] text-stone-500 font-mono">{t('dodge.mask.wheel')}</span>
+                </div>
+              )}
 
               {/* BLEND MODE & OPACITY CONTROLS MOVED TO BOTTOM OF LAYER SETTINGS */}
               <div className="mt-3 p-3 bg-stone-950/80 rounded border border-stone-800 flex flex-col gap-3 shadow-inner">
@@ -902,11 +987,18 @@ export default function App() {
 
         </div>
 
-        {/* FOOTER EXPORT ACTION */}
-        <div className="p-4 border-t border-stone-800 bg-stone-900">
+        {/* FOOTER ACTIONS */}
+        <div className="p-4 border-t border-stone-800 bg-stone-900 flex gap-2">
+          <button 
+            onClick={() => setIsFixOpen(true)}
+            disabled={stack.length === 0}
+            className="flex-1 py-2.5 bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-200 font-bold rounded text-xs transition flex items-center justify-center gap-2 disabled:opacity-40"
+          >
+            <FlaskConical size={15} /> {t('fix.button')}
+          </button>
           <button 
             onClick={() => setIsExportOpen(true)}
-            className="w-full py-2.5 bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold rounded text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-amber-500/10 cursor-pointer"
+            className="flex-[2] py-2.5 bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold rounded text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-amber-500/10 cursor-pointer"
           >
             <Download size={16} /> {t('ui.export.master')}
           </button>
@@ -915,24 +1007,43 @@ export default function App() {
       </aside>
 
       {/* CANVAS MAIN PREVIEW AREA */}
-      <main className="flex-1 bg-stone-950 flex flex-col items-center justify-center relative p-6 overflow-hidden">
-        
+      <main className="flex-1 flex flex-col items-center justify-center relative p-6 overflow-hidden bg-stone-950">
+
         {/* VIEWPORT CANVAS CONTAINER */}
         <div 
-          className="relative max-w-full max-h-full overflow-hidden flex items-center justify-center cursor-grab active:cursor-grabbing"
+          className={`relative max-w-full max-h-full overflow-hidden flex items-center justify-center ${maskActive ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`}
           onMouseDown={(e) => {
+            if (maskActive) {
+              maskDragging.current = true;
+              applyMaskPoint(e);
+              return;
+            }
             setIsDragging(true);
             dragStart.current = { x: e.clientX - panOffset.x, y: e.clientY - panOffset.y };
           }}
           onMouseMove={(e) => {
+            if (maskActive && maskDragging.current) {
+              applyMaskPoint(e);
+              return;
+            }
             if (!isDragging) return;
             setPanOffset({
               x: e.clientX - dragStart.current.x,
               y: e.clientY - dragStart.current.y
             });
           }}
-          onMouseUp={() => setIsDragging(false)}
-          onMouseLeave={() => setIsDragging(false)}
+          onMouseUp={() => { maskDragging.current = false; setIsDragging(false); }}
+          onMouseLeave={() => { maskDragging.current = false; setIsDragging(false); }}
+          onWheel={(e) => {
+            if (!maskActive || !selectedItem) return;
+            const p = selectedItem.params;
+            const n = (v: any, d: number) => (Number.isFinite(Number(v)) ? Number(v) : d);
+            const step = e.deltaY < 0 ? 2 : -2;
+            const both = !e.shiftKey && !e.altKey;
+            const clamp = (v: number) => Math.max(2, Math.min(100, v));
+            if (both || e.shiftKey) updateSelectedParam('radiusX', clamp(n(p.radiusX, 30) + step));
+            if (both || e.altKey) updateSelectedParam('radiusY', clamp(n(p.radiusY, 30) + step));
+          }}
         >
           <div 
             style={{ 
@@ -940,14 +1051,15 @@ export default function App() {
               transformOrigin: 'center center',
               transition: isDragging ? 'none' : 'transform 0.1s ease-out'
             }}
-            className="shadow-2xl shadow-stone-950/90 border border-stone-800 rounded bg-stone-900"
+            className="relative shadow-2xl shadow-stone-950/90 border border-stone-800 rounded bg-stone-900"
           >
             <canvas ref={canvasRef} className="block max-h-[78vh] object-contain" />
+            <canvas ref={maskOverlayRef} className="absolute inset-0 w-full h-full pointer-events-none" />
           </div>
         </div>
 
         {/* BOTTOM ZOOM & VIEWPORT BAR */}
-        <div className="absolute bottom-4 bg-stone-900/90 backdrop-blur border border-stone-800 rounded-full px-4 py-2 flex items-center gap-4 text-xs shadow-xl">
+        <div className="absolute bottom-4 z-10 backdrop-blur border rounded-full px-4 py-2 flex items-center gap-4 text-xs shadow-xl bg-stone-900/90 border-stone-800">
           <div className="flex items-center gap-2">
             <button 
               onClick={() => setZoomLevel(Math.max(25, zoomLevel - 25))}
@@ -993,7 +1105,7 @@ export default function App() {
       {/* VAULT MODAL */}
       {isVaultOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className={`w-full max-w-lg rounded-xl border p-6 shadow-2xl ${safelightMode ? 'bg-red-950 border-red-900 text-red-100' : 'bg-stone-900 border-stone-800 text-stone-100'}`}>
+          <div className="w-full max-w-lg rounded-xl border p-6 shadow-2xl bg-stone-900 border-stone-800 text-stone-100">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold flex items-center gap-2">🕵️ {t('vault.title')}</h2>
               <button onClick={() => setIsVaultOpen(false)} className="p-1 rounded hover:bg-stone-800"><X size={18} /></button>
@@ -1147,7 +1259,7 @@ export default function App() {
       
       {isHelpOpen && (
         <div className="fixed inset-0 bg-stone-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-stone-900 border border-stone-800 rounded-xl max-w-lg w-full p-6 flex flex-col gap-4 shadow-2xl">
+          <div className="rounded-xl max-w-lg w-full p-6 flex flex-col gap-4 shadow-2xl border bg-stone-900 border-stone-800">
             <div className="flex items-center justify-between border-b border-stone-800 pb-3">
               <h3 className="font-bold text-stone-100 flex items-center gap-2">
                 <HelpCircle className="text-amber-500" size={18} /> {t('help.title')}
@@ -1185,10 +1297,40 @@ export default function App() {
         </div>
       )}
 
+      {isFixOpen && (
+        <div className="fixed inset-0 bg-stone-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="rounded-xl max-w-md w-full p-6 flex flex-col gap-4 shadow-2xl border bg-stone-900 border-stone-800">
+            <div className="flex items-center justify-between border-b border-stone-800 pb-3">
+              <h3 className="font-bold text-stone-100 flex items-center gap-2">
+                <FlaskConical className="text-amber-500" size={18} /> {t('fix.title')}
+              </h3>
+              <button onClick={() => setIsFixOpen(false)} className="p-1 hover:bg-stone-800 text-stone-400 rounded">
+                <X size={18} />
+              </button>
+            </div>
+            <p className="text-xs text-stone-300 leading-relaxed">{t('fix.warn')}</p>
+            <div className="pt-2 border-t border-stone-800 flex justify-end gap-2">
+              <button
+                onClick={() => setIsFixOpen(false)}
+                className="px-4 py-2 bg-stone-800 hover:bg-stone-700 text-stone-300 rounded text-xs transition"
+              >
+                {t('fix.cancel')}
+              </button>
+              <button
+                onClick={handleFix}
+                className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white font-bold rounded text-xs transition flex items-center gap-1.5"
+              >
+                <FlaskConical size={14} /> {t('fix.confirm')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* EXPORT MODAL */}
       {isExportOpen && (
         <div className="fixed inset-0 bg-stone-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-stone-900 border border-stone-800 rounded-xl max-w-md w-full p-6 flex flex-col gap-5 shadow-2xl">
+          <div className="rounded-xl max-w-md w-full p-6 flex flex-col gap-5 shadow-2xl border bg-stone-900 border-stone-800">
             <div className="flex items-center justify-between border-b border-stone-800 pb-3">
               <h3 className="font-bold text-stone-100 flex items-center gap-2">
                 <Download className="text-amber-500" size={18} /> {t('export.title')}
@@ -1274,7 +1416,7 @@ export default function App() {
 
       {/* VAULT NOTICE TOAST BANNER */}
       {vaultNotice && (
-        <div className="absolute bottom-6 right-6 z-50 max-w-md bg-stone-900 border-2 border-amber-500/80 shadow-2xl rounded-lg p-4 flex flex-col gap-2 font-mono text-xs animate-bounce-once">
+        <div className="absolute bottom-6 right-6 z-50 max-w-md border-2 shadow-2xl rounded-lg p-4 flex flex-col gap-2 font-mono text-xs animate-bounce-once bg-stone-900 border-amber-500/80">
           <div className="flex items-center justify-between border-b border-stone-800 pb-2">
             <span className={`font-bold uppercase tracking-wider flex items-center gap-1.5 ${
               vaultNotice.type === 'success' ? 'text-emerald-400' :

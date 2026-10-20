@@ -16,6 +16,7 @@ export type EffectId =
   | 'paper_receipt'
   | 'halation'
   | 'film_stock'
+  | 'dodge_burn'
   | 'codetail';
 
 export interface EffectParameter {
@@ -46,6 +47,8 @@ export interface EffectDefinition {
   description: string;
   descriptionKey?: string;
   category: 'color' | 'texture' | 'distortion' | 'retro';
+  /** Strumento disponibile in modalità Camera oscura (luce rossa). */
+  darkroom?: boolean;
   parameters: Record<string, EffectParameter>;
   apply: (ctx: CanvasRenderingContext2D, width: number, height: number, params: Record<string, any>) => void;
 }
