@@ -777,7 +777,7 @@ export default function App() {
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-stone-300">{pDef.labelKey ? t(pDef.labelKey, undefined, pDef.label) : pDef.label}</span>
                         {pDef.type === 'slider' && (
-                          <span className="text-amber-400 font-mono font-bold">{val}</span>
+                          <span className="text-amber-400 font-mono font-bold">{pDef.format ? pDef.format(val) : val}</span>
                         )}
                       </div>
 
@@ -791,6 +791,10 @@ export default function App() {
                           onChange={(e) => updateSelectedParam(paramKey, parseFloat(e.target.value))}
                           className="accent-amber-500 cursor-pointer"
                         />
+                      )}
+
+                      {pDef.type === 'slider' && pDef.hint && (
+                        <span className="text-[10px] text-stone-500 font-mono">{pDef.hint(selectedItem.params)}</span>
                       )}
 
                       {pDef.type === 'select' && pDef.options && (

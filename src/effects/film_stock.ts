@@ -82,6 +82,40 @@ export const BASE_ISO: Record<string, number> = {
   istantanea: 640, bn400: 400, ciano: 100, sepia: 100,
 };
 
+const STOP_FRACTIONS = ['', '⅓', '⅔'];
+
+export function formatStops(stop: number): string {
+  const n = Math.round(Math.abs(stop) * 3);
+  const whole = Math.floor(n / 3);
+  const frac = n % 3;
+  const body = `${whole > 0 ? whole : ''}${STOP_FRACTIONS[frac]}`;
+  if (!body) return '0';
+  return (stop < 0 ? '−' : '+') + body;
+}
+
+const ISO_SCALE = [
+  25, 32, 40, 50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800,
+  1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400, 8000, 10000, 12800,
+  16000, 20000, 25600, 32000, 40000, 51200, 64000, 80000, 102400,
+];
+
+function snapIso(value: number): number {
+  if (value < ISO_SCALE[0]) return Math.max(1, Math.round(value));
+  if (value > ISO_SCALE[ISO_SCALE.length - 1]) return Math.round(value / 100) * 100;
+  let best = ISO_SCALE[0];
+  let bestDist = Infinity;
+  for (const v of ISO_SCALE) {
+    const dist = Math.abs(Math.log(value / v));
+    if (dist < bestDist) { bestDist = dist; best = v; }
+  }
+  return best;
+}
+
+export function effectiveIso(stock: string | undefined, stop: number): number {
+  const base = BASE_ISO[stock ?? 'ambra400'] ?? 400;
+  return snapIso(base * Math.pow(2, stop));
+}
+
 /** I 15 profili (bozza d'autore — da rifinire a occhio). */
 export const FILM_PROFILES: FilmProfile[] = [
   // --- Negativi colore ---
@@ -122,7 +156,16 @@ export const filmStockEffect: EffectDefinition = {
       options: FILM_PROFILES.map((p) => ({ label: `${p.name} — ${p.family}`, value: p.id })),
     },
     intensity: { id: 'intensity', label: 'Intensità profilo (%)', type: 'slider', min: 0, max: 100, step: 1, default: 100 },
-    tiraggio: { id: 'tiraggio', label: 'Tiraggio (stop · ISO ×2)', type: 'slider', min: -3, max: 3, step: 0.5, default: 0 },
+    tiraggio: {
+      id: 'tiraggio', label: 'Tiraggio (push/pull)', type: 'slider', min: -3, max: 3, step: 1 / 3, default: 0,
+      format: (v) => formatStops(Number(v) || 0),
+      hint: (params) => {
+        const stop = Math.max(-3, Math.min(3, Number(params.tiraggio) || 0));
+        const iso = effectiveIso(params.stock, stop);
+        const mode = stop === 0 ? 'box speed' : (stop > 0 ? 'push ' : 'pull ') + formatStops(stop);
+        return `ISO ${iso} · ${mode}`;
+      },
+    },
     grain: { id: 'grain', label: 'Grana (%)', type: 'slider', min: 0, max: 200, step: 5, default: 100 },
     halation: { id: 'halation', label: 'Halation (%)', type: 'slider', min: 0, max: 200, step: 5, default: 100 },
   },

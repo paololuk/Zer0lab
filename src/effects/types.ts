@@ -33,6 +33,10 @@ export interface EffectParameter {
   options?: { label: string; value: string; labelKey?: string }[];
   /** Mostra il controllo solo quando un altro parametro ha il valore indicato. */
   visibleWhen?: { param: string; equals: string | string[] };
+  /** Riga di contesto sotto lo slider (es. ISO effettivo). */
+  hint?: (params: Record<string, any>) => string;
+  /** Formattazione del valore mostrato accanto al label. */
+  format?: (value: any) => string;
 }
 
 export interface EffectDefinition {
