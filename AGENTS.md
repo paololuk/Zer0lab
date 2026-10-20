@@ -31,6 +31,7 @@ aprire in un browser **vero** (serve WebGL):
 
 - `http://localhost:5173/gpu-test.html` — parità Canvas2D vs GPU
 - `http://localhost:5173/film-test.html` — griglia Film Stock / grana / ritagli
+- `http://localhost:5173/blur-test.html` — QA visiva di `blur_optical` e `recolor`
 
 ## Struttura
 
@@ -54,6 +55,19 @@ aprire in un browser **vero** (serve WebGL):
 - Immagini di test locali non vanno committate.
 - **Mai** committare segreti, token o chiavi API.
 
+## i18n (IT / EN)
+
+- Le stringhe UI stanno in `src/i18n.ts` (dizionari `it` / `en`, chiavi `ui.*`).
+- Gli effetti usano `nameKey` / `descriptionKey`; i parametri e le `options`
+  usano `labelKey`. `name` / `label` restano come fallback.
+- Nel JSX: `t('chiave', { var })`; per gli effetti:
+  `t(p.labelKey, undefined, p.label)`.
+- Lingua: `useLang()` + `setLang()`; persistita in `localStorage`
+  (`zer0lab_lang`), default da `navigator.language`.
+- Aggiungere sempre **entrambe** le lingue (fallback: italiano).
+- Non ancora tradotti: modali Vault / Help / Export, `VideoDatamosh`, preset
+  di fabbrica.
+
 ## Stato (2026-10-20)
 
 - Versione: **1.1.5**. Ultimo lavoro: Film Stock "tiraggio" ISO/push-pull
@@ -65,7 +79,9 @@ aprire in un browser **vero** (serve WebGL):
   usato dal bokeh di `blur_optical`. I parametri `string` sono trattati come
   colori hex (`vec3`).
 - Debiti chiusi: orfani rimossi, id/categorie allineati, s-curve corretta.
-  Resta aperta la decisione sugli effetti video.
+- Decisione video **chiusa** (20/10/2026): niente effetti video di nuovo tipo nel
+  Vol.1; architettura video-ready; varianti video di effetti esistenti solo più
+  avanti. Dettagli in `../zer0labv2/Zer0lab - Vol1 - Architettura (...).md` §9.
 - Limite noto: il Video Datamosh è smear da feedback, non datamosh reale
   (decisione registrata nel Piano di Fattibilità: datamosh vero nel Vol.X).
 

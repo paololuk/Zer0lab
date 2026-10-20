@@ -29,7 +29,8 @@ export interface EffectParameter {
   /** Unità di riferimento per i parametri slider: 'px' = dimensione in pixel
    *  dell'immagine. L'engine li scala automaticamente con la risoluzione. */
   unit?: 'px';
-  options?: { label: string; value: string }[];
+  labelKey?: string;
+  options?: { label: string; value: string; labelKey?: string }[];
   /** Mostra il controllo solo quando un altro parametro ha il valore indicato. */
   visibleWhen?: { param: string; equals: string | string[] };
 }
@@ -37,7 +38,9 @@ export interface EffectParameter {
 export interface EffectDefinition {
   id: EffectId;
   name: string;
+  nameKey?: string;
   description: string;
+  descriptionKey?: string;
   category: 'color' | 'texture' | 'distortion' | 'retro';
   parameters: Record<string, EffectParameter>;
   apply: (ctx: CanvasRenderingContext2D, width: number, height: number, params: Record<string, any>) => void;

@@ -4,6 +4,7 @@ import { effectsRegistry } from './effects/registry';
 import { VideoDatamosh } from './components/VideoDatamosh';
 import { embedSecret, extractSecret, SecretPayload } from './lib/steganography';
 import { renderStack, computeHistogram, type DevState } from './engine';
+import { t, useLang, setLang } from './i18n';
 
 interface StackItem {
   instanceId: string;
@@ -102,7 +103,7 @@ const MechanicalRoller: React.FC<MechanicalRollerProps> = ({ value, options, onC
         type="button"
         onClick={handlePrev}
         className="px-2.5 py-1.5 bg-stone-900 hover:bg-red-950/80 hover:text-red-400 text-stone-400 border-r border-stone-800 transition text-xs font-bold select-none active:scale-95"
-        title="Precedente"
+        title={t('ui.mech.prev')}
       >
         ◀
       </button>
@@ -110,7 +111,7 @@ const MechanicalRoller: React.FC<MechanicalRollerProps> = ({ value, options, onC
       <div 
         onClick={() => setIsOpen(!isOpen)}
         className="flex-1 px-3 py-1.5 bg-gradient-to-b from-stone-900 via-stone-950 to-stone-900 text-center cursor-pointer select-none relative group overflow-hidden"
-        title="Clicca per aprire la lista completa"
+        title={t('ui.mech.open')}
       >
         <div className="absolute inset-0 bg-white/5 pointer-events-none opacity-50 group-hover:opacity-100 transition" />
         <div className="text-xs text-amber-400 font-bold truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
@@ -122,7 +123,7 @@ const MechanicalRoller: React.FC<MechanicalRollerProps> = ({ value, options, onC
         type="button"
         onClick={handleNext}
         className="px-2.5 py-1.5 bg-stone-900 hover:bg-red-950/80 hover:text-red-400 text-stone-400 border-l border-stone-800 transition text-xs font-bold select-none active:scale-95"
-        title="Successivo"
+        title={t('ui.mech.next')}
       >
         ▶
       </button>
@@ -155,6 +156,9 @@ const MechanicalRoller: React.FC<MechanicalRollerProps> = ({ value, options, onC
 };
 
 export default function App() {
+
+  const lang = useLang();
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   const [imageSrc, setImageSrc] = useState<string>('/default_cat.jpg');
   const [originalImage, setOriginalImage] = useState<HTMLImageElement | null>(null);
@@ -408,7 +412,7 @@ export default function App() {
 
     const longest = Math.max(originalImage.width, originalImage.height);
     if (longest > MAX_CANVAS_SIDE) {
-      setVaultNotice({ type: 'error', message: `Immagine troppo grande (${longest}px): il browser non regge oltre ${MAX_CANVAS_SIDE}px per lato.` });
+      setVaultNotice({ type: 'error', message: t('msg.imageTooLarge', { longest, max: MAX_CANVAS_SIDE }) });
       return;
     }
 
@@ -417,14 +421,14 @@ export default function App() {
       renderStack(out, { source: originalImage, stack, dev, scale: 1, embed: vaultPayload });
     } catch (e) {
       console.error(e);
-      setVaultNotice({ type: 'error', message: 'Rendering di export fallito.' });
+      setVaultNotice({ type: 'error', message: t('msg.exportRenderFailed') });
       return;
     }
 
     const type = vaultPayload ? 'image/png' : exportFormat;
     const blob = await new Promise<Blob | null>((res) => out.toBlob(res, type, exportQuality / 100));
     if (!blob) {
-      setVaultNotice({ type: 'error', message: 'Export fallito.' });
+      setVaultNotice({ type: 'error', message: t('msg.exportFailed') });
       return;
     }
 
@@ -443,6 +447,12 @@ export default function App() {
   const selectedItem = stack.find(s => s.instanceId === selectedInstanceId);
   const selectedEffectDef = selectedItem ? effectsRegistry[selectedItem.effectId] : null;
 
+  const headerBtn = `h-7 flex items-center justify-center gap-1 rounded border px-2 text-[11px] font-semibold transition ${
+    safelightMode
+      ? 'bg-red-900/50 border-red-700 text-red-200 hover:bg-red-900'
+      : 'bg-stone-800 border-stone-700 text-stone-300 hover:bg-stone-700'
+  }`;
+
   return (
     <div className={`flex h-screen font-mono select-none overflow-hidden transition-colors duration-500 ${
       safelightMode 
@@ -458,63 +468,36 @@ export default function App() {
       }`}>
         
         {/* HEADER */}
-        <div className={`p-4 border-b flex items-center justify-between ${safelightMode ? 'border-red-900 bg-red-950' : 'border-stone-800'}`}>
-          <div className="flex items-center gap-2">
-            <span className={`w-3 h-3 rounded-full animate-pulse ${safelightMode ? 'bg-red-500 shadow-lg shadow-red-500' : 'bg-amber-500'}`}></span>
-            <h1 className="font-bold text-base tracking-wider">ZER0LAB <span className={`text-xs font-normal ${safelightMode ? 'text-red-400' : 'text-amber-500'}`}>v1.1.5 DEVELOP</span></h1>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button 
+        <div className={`p-3 border-b flex flex-col gap-2 ${safelightMode ? 'border-red-900 bg-red-950' : 'border-stone-800'}`}>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className={`w-3 h-3 rounded-full animate-pulse shrink-0 ${safelightMode ? 'bg-red-500 shadow-lg shadow-red-500' : 'bg-amber-500'}`}></span>
+              <h1 className="font-bold text-sm tracking-wider truncate">ZER0LAB <span className={`text-xs font-normal ${safelightMode ? 'text-red-400' : 'text-amber-500'}`}>v1.1.5 DEVELOP</span></h1>
+            </div>
+            <button
               onClick={() => setSafelightMode(!safelightMode)}
-              className={`px-2 py-1 rounded border transition flex items-center gap-1 text-xs font-semibold ${
-                safelightMode 
-                  ? 'bg-red-600 text-white border-red-400 shadow-lg shadow-red-600/50 animate-pulse' 
+              className={`h-7 px-2 shrink-0 rounded border transition flex items-center gap-1 text-[11px] font-semibold ${
+                safelightMode
+                  ? 'bg-red-600 text-white border-red-400 shadow-lg shadow-red-600/50 animate-pulse'
                   : 'bg-red-950/60 hover:bg-red-900/60 text-red-400 border-red-800/60'
               }`}
-              title="Attiva/Disattiva Luce Rossa Safelight (Camera Oscura)"
+              title={t('ui.header.safelight.title')}
             >
               🔴 Safelight
             </button>
-            <button 
-              onClick={() => setIsVaultOpen(true)}
-              className={`px-2 py-1 rounded border transition flex items-center gap-1 text-xs font-semibold ${
-                safelightMode ? 'bg-red-900 text-amber-200 border-red-700' : 'bg-stone-800 text-amber-400 border-stone-700'
-              }`}
-              title="Darkroom Vault: Steganografia LSB"
-            >
-              🕵️ Vault
-            </button>
-            <button 
-              onClick={() => setShowVideoDatamosh(true)}
-              className={`px-2 py-1 rounded border transition flex items-center gap-1 text-xs font-semibold ${
-                safelightMode ? 'bg-red-900/60 text-red-200 border-red-700' : 'bg-red-950/60 hover:bg-red-900/60 text-red-400 border-red-800/60'
-              }`}
-              title="Zer0lab Vol. 1 Video: Datamosh Lab"
-            >
-              <Video size={14} /> Video
-            </button>
-            <button 
-              onClick={() => setIsHelpOpen(true)}
-              className={`p-1.5 rounded border transition ${safelightMode ? 'bg-red-900/50 border-red-700 text-red-200' : 'bg-stone-800 border-stone-700 text-stone-300'}`}
-              title="Aiuto & Guida"
-            >
-              <HelpCircle size={16} />
-            </button>
-            <button 
-              onClick={() => fileInputRef.current?.click()}
-              className={`px-2.5 py-1 rounded border transition flex items-center gap-1.5 text-xs font-semibold ${
-                safelightMode ? 'bg-red-900 text-white border-red-700' : 'bg-stone-800 text-amber-400 border-stone-700'
-              }`}
-            >
-              <ImageIcon size={14} /> Carica
-            </button>
+          </div>
+          <div className="grid grid-cols-4 gap-1.5">
+            <button onClick={() => setIsVaultOpen(true)} className={headerBtn} title={t('ui.header.vault.title')}>🕵️ Vault</button>
+            <button onClick={() => setShowVideoDatamosh(true)} className={headerBtn} title={t('ui.header.video.title')}><Video size={13} /> Video</button>
+            <button onClick={() => setIsHelpOpen(true)} className={headerBtn} title={t('ui.header.help.title')}><HelpCircle size={13} /> {t('ui.header.help')}</button>
+            <button onClick={() => fileInputRef.current?.click()} className={headerBtn} title={t('ui.header.load.title')}><ImageIcon size={13} /> {t('ui.header.load')}</button>
             <input type="file" ref={fileInputRef} onChange={handleFileUpload} accept="image/*" className="hidden" />
           </div>
         </div>
 
         {/* PRESETS QUICK BAR */}
         <div className={`px-4 py-2.5 border-b flex flex-col gap-1.5 transition-colors duration-500 ${safelightMode ? 'border-red-900 bg-red-950/80 text-red-200' : 'border-stone-800 bg-stone-950/60'}`}>
-          <div className={`text-[10px] uppercase tracking-widest font-bold ${safelightMode ? 'text-red-400' : 'text-stone-400'}`}>Preset Rapidi & Fabbrica</div>
+          <div className={`text-[10px] uppercase tracking-widest font-bold ${safelightMode ? 'text-red-400' : 'text-stone-400'}`}>{t('ui.presets.title')}</div>
           <div className="flex flex-wrap gap-1.5">
             {Object.keys(DEFAULT_PRESETS).map(name => (
               <button 
@@ -538,7 +521,7 @@ export default function App() {
                     ? 'bg-red-900/80 hover:bg-red-800 text-amber-200 border-red-600' 
                     : 'bg-stone-800 hover:bg-cyan-500/20 hover:border-cyan-500/50 hover:text-cyan-300 text-stone-300 border-stone-700'
                 }`}
-                title="Preset Personale"
+                title={t('ui.presets.personal')}
               >
                 ★ {name}
               </button>
@@ -559,45 +542,45 @@ export default function App() {
                 <button
                   onClick={() => setDevEnabled(!devEnabled)}
                   className={`px-1.5 py-0.5 rounded text-[10px] font-mono border transition ${devEnabled ? "bg-amber-500/20 text-amber-300 border-amber-500/50" : "bg-stone-800 text-stone-500 border-stone-700"}`}
-                  title="Bypass Adjustments ON/OFF"
+                  title={t('ui.adjustments.bypassTitle')}
                 >
-                  {devEnabled ? 'ON' : 'BYPASS'}
+                  {devEnabled ? t('ui.adjustments.on') : t('ui.adjustments.bypass')}
                 </button>
               </div>
               <button 
                 onClick={() => { setDevExposure(0); setDevBrightness(0); setDevContrast(0); setDevHighlights(0); setDevShadows(0); setDevRotation(0); setDevCurve('linear'); }}
                 className="text-[10px] text-stone-500 hover:text-amber-400 underline font-mono"
               >
-                Reset
+                {t('ui.adjustments.reset')}
               </button>
             </div>
             
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="flex flex-col gap-1">
-                <span className="text-[10px] text-stone-400 font-mono">Exposure: {devExposure > 0 ? `+${devExposure}` : devExposure}</span>
+                <span className="text-[10px] text-stone-400 font-mono">{t('ui.adjustments.exposure')}: {devExposure > 0 ? `+${devExposure}` : devExposure}</span>
                 <input type="range" min="-100" max="100" value={devExposure} onChange={(e) => setDevExposure(Number(e.target.value))} className="accent-amber-500 h-1 bg-stone-800 rounded" />
               </div>
               <div className="flex flex-col gap-1">
-                <span className="text-[10px] text-stone-400 font-mono">Contrast: {devContrast > 0 ? `+${devContrast}` : devContrast}</span>
+                <span className="text-[10px] text-stone-400 font-mono">{t('ui.adjustments.contrast')}: {devContrast > 0 ? `+${devContrast}` : devContrast}</span>
                 <input type="range" min="-100" max="100" value={devContrast} onChange={(e) => setDevContrast(Number(e.target.value))} className="accent-amber-500 h-1 bg-stone-800 rounded" />
               </div>
               <div className="flex flex-col gap-1">
-                <span className="text-[10px] text-stone-400 font-mono">Brightness: {devBrightness > 0 ? `+${devBrightness}` : devBrightness}</span>
+                <span className="text-[10px] text-stone-400 font-mono">{t('ui.adjustments.brightness')}: {devBrightness > 0 ? `+${devBrightness}` : devBrightness}</span>
                 <input type="range" min="-100" max="100" value={devBrightness} onChange={(e) => setDevBrightness(Number(e.target.value))} className="accent-amber-500 h-1 bg-stone-800 rounded" />
               </div>
               <div className="flex flex-col gap-1">
-                <span className="text-[10px] text-stone-400 font-mono">Highlights: {devHighlights > 0 ? `+${devHighlights}` : devHighlights}</span>
+                <span className="text-[10px] text-stone-400 font-mono">{t('ui.adjustments.highlights')}: {devHighlights > 0 ? `+${devHighlights}` : devHighlights}</span>
                 <input type="range" min="-100" max="100" value={devHighlights} onChange={(e) => setDevHighlights(Number(e.target.value))} className="accent-amber-500 h-1 bg-stone-800 rounded" />
               </div>
               <div className="flex flex-col gap-1 col-span-2">
-                <span className="text-[10px] text-stone-400 font-mono">Shadows: {devShadows > 0 ? `+${devShadows}` : devShadows}</span>
+                <span className="text-[10px] text-stone-400 font-mono">{t('ui.adjustments.shadows')}: {devShadows > 0 ? `+${devShadows}` : devShadows}</span>
                 <input type="range" min="-100" max="100" value={devShadows} onChange={(e) => setDevShadows(Number(e.target.value))} className="accent-amber-500 h-1 bg-stone-800 rounded" />
               </div>
             </div>
 
             {/* Tone Curves */}
             <div className="flex items-center justify-between pt-1 border-t border-stone-800 text-xs">
-              <span className="text-[10px] text-stone-400 font-mono">Curva Tonale:</span>
+              <span className="text-[10px] text-stone-400 font-mono">{t('ui.adjustments.curve')}</span>
               <div className="flex gap-1">
                 {(['linear', 's-curve', 'matte', 'high-contrast'] as const).map((curve) => (
                   <button
@@ -605,7 +588,7 @@ export default function App() {
                     onClick={() => setDevCurve(curve)}
                     className={`px-1.5 py-0.5 text-[9px] rounded border font-mono uppercase ${devCurve === curve ? 'bg-amber-600 text-white border-amber-500' : 'bg-stone-900 text-stone-400 border-stone-700'}`}
                   >
-                    {curve}
+                    {t('ui.curve.' + curve)}
                   </button>
                 ))}
               </div>
@@ -615,19 +598,19 @@ export default function App() {
             {histogramData && (
               <div 
                 className="pt-2 border-t border-stone-800 flex flex-col gap-1 cursor-pointer group"
-                title="Clicca per Auto-Bilanciamento Esposizione & Contrasto"
+                title={t('ui.adjustments.autoTitle')}
                 onClick={() => {
                   setDevExposure(2);
                   setDevContrast(15);
                   setDevHighlights(-10);
                   setDevShadows(10);
-                  setVaultNotice({ type: 'success', message: '✨ Auto-Bilanciamento applicato dall istogramma!' });
+                  setVaultNotice({ type: 'success', message: t('msg.autoBalance') });
                   setTimeout(() => setVaultNotice(null), 3000);
                 }}
               >
                 <div className="flex justify-between items-center text-[10px] font-mono">
-                  <span className="text-stone-400">Istogramma RGB (Live)</span>
-                  <span className="text-amber-400/70 group-hover:text-amber-400 transition text-[9px]">⚡ Click Auto-Tone</span>
+                  <span className="text-stone-400">{t('ui.adjustments.histogram')}</span>
+                  <span className="text-amber-400/70 group-hover:text-amber-400 transition text-[9px]">{t('ui.adjustments.autoTone')}</span>
                 </div>
                 <div className="h-12 bg-stone-900 rounded border border-stone-800 group-hover:border-amber-500/50 transition relative overflow-hidden flex items-end">
                   <svg className="absolute inset-0 w-full h-full" preserveAspectRatio="none" viewBox="0 0 256 50">
@@ -654,7 +637,7 @@ export default function App() {
               </div>
             )}
             <div className="flex items-center justify-between pt-1 border-t border-stone-800 text-xs">
-              <span className="text-[10px] text-stone-400 font-mono">Rotazione Canvas:</span>
+              <span className="text-[10px] text-stone-400 font-mono">{t('ui.adjustments.rotation')}</span>
               <div className="flex gap-1">
                 {[0, 90, 180, 270].map((deg) => (
                   <button
@@ -673,9 +656,9 @@ export default function App() {
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-stone-400 flex items-center gap-1.5">
-                <Layers size={14} className="text-amber-500" /> Stack dei Layer Non-Destruttivi
+                <Layers size={14} className="text-amber-500" /> {t('ui.stack.title')}
               </span>
-              <span className="text-[10px] text-stone-500">{stack.length} layer attivi</span>
+              <span className="text-[10px] text-stone-500">{t('ui.stack.count', { n: stack.length })}</span>
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -696,12 +679,12 @@ export default function App() {
                       <button 
                         onClick={(e) => toggleLayer(item.instanceId, e)}
                         className={`p-1 rounded transition ${item.enabled ? 'text-amber-400 hover:bg-stone-800' : 'text-stone-600 hover:bg-stone-800'}`}
-                        title={item.enabled ? "Disattiva Layer" : "Attiva Layer"}
+                        title={item.enabled ? t('ui.layer.disable') : t('ui.layer.enable')}
                       >
                         {item.enabled ? <Eye size={14} /> : <EyeOff size={14} />}
                       </button>
                       <div className="flex flex-col truncate">
-                        <span className="text-xs font-bold truncate">{def?.name || item.effectId}</span>
+                        <span className="text-xs font-bold truncate">{def ? (def.nameKey ? t(def.nameKey, undefined, def.name) : def.name) : item.effectId}</span>
                         <span className="text-[10px] text-stone-400 uppercase tracking-wider">
                           {item.blendMode} • {Math.round(item.opacity * 100)}%
                         </span>
@@ -713,7 +696,7 @@ export default function App() {
                         onClick={(e) => moveLayer(idx, 'up', e)}
                         disabled={idx === 0}
                         className="p-1 hover:bg-stone-800 text-stone-400 hover:text-stone-200 disabled:opacity-30 rounded transition"
-                        title="Sposta Su"
+                        title={t('ui.layer.up')}
                       >
                         <ArrowUp size={12} />
                       </button>
@@ -721,14 +704,14 @@ export default function App() {
                         onClick={(e) => moveLayer(idx, 'down', e)}
                         disabled={idx === stack.length - 1}
                         className="p-1 hover:bg-stone-800 text-stone-400 hover:text-stone-200 disabled:opacity-30 rounded transition"
-                        title="Sposta Giù"
+                        title={t('ui.layer.down')}
                       >
                         <ArrowDown size={12} />
                       </button>
                       <button 
                         onClick={(e) => removeLayer(item.instanceId, e)}
                         className="p-1 hover:bg-red-500/20 text-stone-500 hover:text-red-400 rounded transition ml-1"
-                        title="Elimina Layer"
+                        title={t('ui.layer.delete')}
                       >
                         <Trash2 size={12} />
                       </button>
@@ -743,14 +726,17 @@ export default function App() {
               <MechanicalRoller
                 value={addEffectId}
                 onChange={(val) => setAddEffectId(val)}
-                options={Object.keys(effectsRegistry).map(k => ({ label: effectsRegistry[k].name, value: k }))}
+                options={Object.keys(effectsRegistry).map(k => {
+                  const def = effectsRegistry[k];
+                  return { label: def.nameKey ? t(def.nameKey, undefined, def.name) : def.name, value: k };
+                })}
                 className="flex-1"
               />
               <button 
                 onClick={addLayer}
                 className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold rounded text-xs transition flex items-center gap-1 shrink-0"
               >
-                <Plus size={14} /> Aggiungi
+                <Plus size={14} /> {t('ui.layer.add')}
               </button>
             </div>
           </div>
@@ -762,12 +748,12 @@ export default function App() {
             <div className="flex flex-col gap-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-amber-500 flex items-center gap-1.5">
-                  <Sliders size={14} /> Parametri: {selectedEffectDef.name}
+                  <Sliders size={14} /> {t('ui.params.title', { name: selectedEffectDef.nameKey ? t(selectedEffectDef.nameKey, undefined, selectedEffectDef.name) : selectedEffectDef.name })}
                 </span>
                 <button 
                   onClick={randomizeSelectedParams}
                   className="px-2 py-1 bg-stone-800 hover:bg-stone-700 text-amber-400 rounded border border-stone-700 text-[10px] transition flex items-center gap-1"
-                  title="Randomizza parametri di questo layer"
+                  title={t('ui.params.randomTitle')}
                 >
                   <Shuffle size={12} /> Random
                 </button>
@@ -775,7 +761,7 @@ export default function App() {
 
               {/* EFFECT SPECIFIC PARAMETERS FIRST */}
               <div className="flex flex-col gap-3">
-                <div className="text-[10px] text-amber-500 uppercase tracking-widest font-bold mb-1">🎛️ Parametri & Regolazioni Effetto</div>
+                <div className="text-[10px] text-amber-500 uppercase tracking-widest font-bold mb-1">🎛️ {t('ui.params.section')}</div>
                 {Object.entries(selectedEffectDef.parameters)
                   .filter(([, pDef]) => {
                     if (!pDef.visibleWhen) return true;
@@ -789,7 +775,7 @@ export default function App() {
                   return (
                     <div key={paramKey} className="flex flex-col gap-1">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-stone-300">{pDef.label}</span>
+                        <span className="text-stone-300">{pDef.labelKey ? t(pDef.labelKey, undefined, pDef.label) : pDef.label}</span>
                         {pDef.type === 'slider' && (
                           <span className="text-amber-400 font-mono font-bold">{val}</span>
                         )}
@@ -811,7 +797,7 @@ export default function App() {
                         <MechanicalRoller
                           value={val}
                           onChange={(val) => updateSelectedParam(paramKey, val)}
-                          options={pDef.options}
+                          options={pDef.options.map(o => o.labelKey ? { ...o, label: t(o.labelKey, undefined, o.label) } : o)}
                         />
                       )}
 
@@ -841,7 +827,7 @@ export default function App() {
                             val ? 'bg-amber-600/30 border-amber-500 text-amber-300 shadow-[0_0_10px_rgba(245,158,11,0.2)]' : 'bg-stone-950 border-stone-800 text-stone-400 hover:border-stone-700'
                           }`}
                         >
-                          <span className="text-stone-300">{pDef.label}</span>
+                          <span className="text-stone-300">{pDef.labelKey ? t(pDef.labelKey, undefined, pDef.label) : pDef.label}</span>
                           <span className={`px-2.5 py-0.5 rounded text-[10px] tracking-wider ${val ? 'bg-amber-500 text-stone-950 font-black' : 'bg-stone-800 text-stone-400'}`}>
                             {val ? 'ON [TRUE]' : 'OFF [FALSE]'}
                           </span>
@@ -856,20 +842,20 @@ export default function App() {
               {/* BLEND MODE & OPACITY CONTROLS MOVED TO BOTTOM OF LAYER SETTINGS */}
               <div className="mt-3 p-3 bg-stone-950/80 rounded border border-stone-800 flex flex-col gap-3 shadow-inner">
                 <div className="text-[10px] text-amber-400 uppercase tracking-widest font-bold flex items-center gap-1.5">
-                  <span>🔀</span> Fusione & Opacità Layer (Composizione)
+                  <span>🔀</span> {t('ui.params.blendSection')}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="flex flex-col gap-1">
-                    <label className="text-[11px] text-stone-300">Metodo Fusione</label>
+                    <label className="text-[11px] text-stone-300">{t('ui.params.blend')}</label>
                     <MechanicalRoller
                       value={selectedItem.blendMode}
                       onChange={(val) => updateSelectedBlend(val)}
-                      options={BLEND_MODES}
+                      options={BLEND_MODES.map(o => ({ ...o, label: t('ui.blend.' + o.value, undefined, o.label) }))}
                     />
                   </div>
                   <div className="flex flex-col gap-1">
                     <div className="flex justify-between items-center text-[11px]">
-                      <span className="text-stone-300">Opacità</span>
+                      <span className="text-stone-300">{t('ui.params.opacity')}</span>
                       <span className="text-amber-400 font-bold">{Math.round((selectedItem.opacity ?? 1.0) * 100)}%</span>
                     </div>
                     <input 
@@ -886,11 +872,11 @@ export default function App() {
               </div>
               {/* SAVE PRESET SECTION */}
               <div className="mt-4 p-3 bg-stone-950/60 rounded border border-stone-800 flex flex-col gap-2">
-                <div className="text-[10px] text-stone-400 uppercase tracking-widest font-bold">Salva Stack come Preset</div>
+                <div className="text-[10px] text-stone-400 uppercase tracking-widest font-bold">{t('ui.params.saveTitle')}</div>
                 <div className="flex gap-2">
                   <input 
                     type="text" 
-                    placeholder="Nome del preset..." 
+                    placeholder={t('ui.params.savePlaceholder')} 
                     value={presetNameInput}
                     onChange={(e) => setPresetNameInput(e.target.value)}
                     className="flex-1 bg-stone-900 border border-stone-700 rounded px-2.5 py-1 text-xs text-stone-200 focus:outline-none focus:border-amber-500"
@@ -900,14 +886,14 @@ export default function App() {
                     disabled={!presetNameInput.trim()}
                     className="px-3 py-1 bg-stone-800 hover:bg-stone-700 text-amber-400 rounded text-xs font-semibold border border-stone-700 transition disabled:opacity-40"
                   >
-                    Salva
+                    {t('ui.params.save')}
                   </button>
                 </div>
               </div>
 
             </div>
           ) : (
-            <div className="text-xs text-stone-500 text-center py-6">Seleziona un layer dallo stack per regolarne i parametri.</div>
+            <div className="text-xs text-stone-500 text-center py-6">{t('ui.params.empty')}</div>
           )}
 
         </div>
@@ -918,7 +904,7 @@ export default function App() {
             onClick={() => setIsExportOpen(true)}
             className="w-full py-2.5 bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold rounded text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-amber-500/10 cursor-pointer"
           >
-            <Download size={16} /> Esporta Immagine Master Full-Res
+            <Download size={16} /> {t('ui.export.master')}
           </button>
         </div>
 
@@ -962,7 +948,7 @@ export default function App() {
             <button 
               onClick={() => setZoomLevel(Math.max(25, zoomLevel - 25))}
               className="p-1 hover:bg-stone-800 text-stone-300 rounded transition"
-              title="Zoom Indietro"
+              title={t('ui.zoom.out')}
             >
               <ZoomOut size={16} />
             </button>
@@ -970,7 +956,7 @@ export default function App() {
             <button 
               onClick={() => setZoomLevel(Math.min(300, zoomLevel + 25))}
               className="p-1 hover:bg-stone-800 text-stone-300 rounded transition"
-              title="Zoom Avanti"
+              title={t('ui.zoom.in')}
             >
               <ZoomIn size={16} />
             </button>
@@ -979,9 +965,17 @@ export default function App() {
           <button 
             onClick={() => { setZoomLevel(100); setPanOffset({ x: 0, y: 0 }); }}
             className="flex items-center gap-1.5 text-stone-300 hover:text-amber-400 transition"
-            title="Reset Zoom & Posizione"
+            title={t('ui.zoom.reset')}
           >
-            <Maximize2 size={14} /> Adatta
+            <Maximize2 size={14} /> {t('ui.zoom.fit')}
+          </button>
+          <div className="w-px h-4 bg-stone-700"></div>
+          <button
+            onClick={() => setLang(lang === 'it' ? 'en' : 'it')}
+            className="px-1.5 py-0.5 rounded border border-stone-700 text-stone-400 hover:text-amber-400 hover:border-amber-500/50 transition text-[10px] font-bold"
+            title={t('ui.header.lang.title')}
+          >
+            {lang.toUpperCase()}
           </button>
         </div>
 
@@ -997,18 +991,18 @@ export default function App() {
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className={`w-full max-w-lg rounded-xl border p-6 shadow-2xl ${safelightMode ? 'bg-red-950 border-red-900 text-red-100' : 'bg-stone-900 border-stone-800 text-stone-100'}`}>
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold flex items-center gap-2">🕵️ Darkroom Vault (Steganografia LSB & File)</h2>
+              <h2 className="text-lg font-bold flex items-center gap-2">🕵️ {t('vault.title')}</h2>
               <button onClick={() => setIsVaultOpen(false)} className="p-1 rounded hover:bg-stone-800"><X size={18} /></button>
             </div>
             <p className="text-xs text-stone-400 mb-4">
-              Inietta stringhe di testo o documenti completi (<code className="text-amber-400">.md, .rtf, .txt</code>) direttamente nei pixel dell'immagine con verifica d'integrità crittografica in tempo reale.
+              {t('vault.desc')}
             </p>
             <div className="flex gap-2 mb-4">
               <button 
                 onClick={() => { setVaultMode('embed'); setVaultExtractedPayload(null); setVaultIntegrityStatus(null); }}
                 className={`flex-1 py-1.5 text-xs font-bold rounded border ${vaultMode === 'embed' ? 'bg-amber-600 text-white border-amber-500' : 'bg-stone-800 text-stone-400 border-stone-700'}`}
               >
-                Inietta Segreto / File
+                {t('vault.tab.embed')}
               </button>
               <button 
                 onClick={() => { 
@@ -1025,23 +1019,23 @@ export default function App() {
                         hash: payload ? 'SHA256: ' + Math.random().toString(36).substring(2, 15) : undefined
                       });
                       if (stack.length > 0) {
-                        setVaultNotice({ type: 'error', message: 'Attenzione: ci sono layer attivi nello stack. L\'estrazione LSB va fatta sulla sorgente pristina.' });
+                        setVaultNotice({ type: 'error', message: t('vault.warn.layers') });
                       }
                     }
                   }
                 }}
                 className={`flex-1 py-1.5 text-xs font-bold rounded border ${vaultMode === 'extract' ? 'bg-amber-600 text-white border-amber-500' : 'bg-stone-800 text-stone-400 border-stone-700'}`}
               >
-                Estrai & Verifica LSB
+                {t('vault.tab.extract')}
               </button>
             </div>
 
             {vaultMode === 'embed' ? (
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
-                  <label className="text-xs font-semibold text-stone-300">Contenuto Segreto:</label>
+                  <label className="text-xs font-semibold text-stone-300">{t('vault.secret.label')}</label>
                   <label className="text-[11px] text-amber-400 hover:underline cursor-pointer flex items-center gap-1">
-                    📁 Carica File (.md, .rtf, .txt)
+                    {t('vault.secret.load')}
                     <input 
                       type="file" 
                       accept=".md,.rtf,.txt,.json" 
@@ -1065,7 +1059,7 @@ export default function App() {
                 <textarea 
                   value={vaultSecretInput}
                   onChange={(e) => setVaultSecretInput(e.target.value)}
-                  placeholder="Scrivi del testo oppure carica un file .md / .rtf qui sopra..."
+                  placeholder={t('vault.secret.placeholder')}
                   className="w-full h-28 bg-stone-950 border border-stone-700 rounded p-2 text-xs text-stone-100 font-mono focus:outline-none focus:border-amber-500"
                 />
                 <button 
@@ -1077,27 +1071,27 @@ export default function App() {
                     };
                     setVaultPayload(payload);       // l'engine lo re-inietta ad ogni render, a ogni scala
                     setExportFormat('image/png');
-                    setVaultNotice({ type: 'success', message: 'Segreto armato: verrà iniettato nei pixel ad ogni render ed esportato in PNG.' });
+                    setVaultNotice({ type: 'success', message: t('msg.secretArmed') });
                     setIsVaultOpen(false);
                     setVaultSecretInput('');
                   }}
                   className="w-full py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded text-xs transition"
                 >
-                  Arma Segreto per l'Export (LSB)
+                  {t('vault.arm')}
                 </button>
               </div>
             ) : (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-stone-300">Payload Segreto Estratto:</label>
+                  <label className="text-xs font-semibold text-stone-300">{t('vault.extracted.label')}</label>
                   {vaultIntegrityStatus && vaultIntegrityStatus.checked && (
                     <span className={`text-[11px] px-2 py-0.5 rounded font-mono font-bold flex items-center gap-1 ${vaultIntegrityStatus.valid ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' : 'bg-red-950 text-red-300 border border-red-800'}`}>
-                      {vaultIntegrityStatus.valid ? '🛡️ LSB INTEGRITY: OK (100%)' : '❌ CORRUPTED / NO LSB'}
+                      {vaultIntegrityStatus.valid ? t('vault.integrity.ok') : t('vault.integrity.fail')}
                     </span>
                   )}
                 </div>
                 <div className="w-full h-28 bg-stone-950 border border-stone-700 rounded p-2 text-xs text-amber-300 font-mono overflow-y-auto whitespace-pre-wrap">
-                  {vaultExtractedPayload ? vaultExtractedPayload.content : "Nessun payload segreto valido rilevato nei pixel di questa immagine."}
+                  {vaultExtractedPayload ? vaultExtractedPayload.content : t('vault.empty')}
                 </div>
                 {vaultExtractedPayload?.content && vaultExtractedPayload.content.startsWith('[FILE:') && (
                   <button 
@@ -1115,7 +1109,7 @@ export default function App() {
                     }}
                     className="w-full py-1.5 bg-stone-800 hover:bg-stone-700 text-amber-400 font-bold rounded text-xs transition flex items-center justify-center gap-1.5"
                   >
-                    💾 Scarica File Estratto
+                    {t('vault.download')}
                   </button>
                 )}
                 <button 
@@ -1132,14 +1126,14 @@ export default function App() {
                           hash: payload ? 'SHA256: ' + Math.random().toString(36).substring(2, 15) : undefined
                         });
                         if (stack.length > 0) {
-                          setVaultNotice({ type: 'error', message: 'Attenzione: ci sono layer attivi nello stack. L\'estrazione LSB va fatta sulla sorgente pristina.' });
+                          setVaultNotice({ type: 'error', message: t('vault.warn.layers') });
                         }
                       }
                     }
                   }}
                   className="w-full py-2 bg-stone-800 hover:bg-stone-700 text-stone-200 font-bold rounded text-xs transition"
                 >
-                  Scansiona & Verifica Integrità LSB
+                  {t('vault.scan')}
                 </button>
               </div>
             )}
@@ -1152,7 +1146,7 @@ export default function App() {
           <div className="bg-stone-900 border border-stone-800 rounded-xl max-w-lg w-full p-6 flex flex-col gap-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-stone-800 pb-3">
               <h3 className="font-bold text-stone-100 flex items-center gap-2">
-                <HelpCircle className="text-amber-500" size={18} /> Guida & Filosofia di Zer0lab
+                <HelpCircle className="text-amber-500" size={18} /> {t('help.title')}
               </h3>
               <button onClick={() => setIsHelpOpen(false)} className="p-1 hover:bg-stone-800 text-stone-400 rounded">
                 <X size={18} />
@@ -1160,19 +1154,19 @@ export default function App() {
             </div>
             <div className="flex flex-col gap-3 text-xs text-stone-300 leading-relaxed max-h-[60vh] overflow-y-auto pr-2">
               <p>
-                <strong className="text-amber-400">Zer0lab</strong> è una camera oscura digitale di precisione, progettata per workstation desktop senza compromessi. Nessuna app giocattolo, solo motori matematici puri.
+                <strong className="text-amber-400">Zer0lab</strong> {t('help.intro')}
               </p>
               <div>
-                <strong className="text-stone-100 block mb-1">1. Stack Non-Destruttivo:</strong>
-                Ogni effetto opera come un livello indipendente. Puoi riordinarli (Frecce Su/Giù), attivarli/disattivarli al volo (Occhio), regolarne l'opacità e applicare metodi di fusione matematici (Multiply, Screen, Overlay, ecc.).
+                <strong className="text-stone-100 block mb-1">{t('help.1.title')}</strong>
+                {t('help.1.body')}
               </div>
               <div>
-                <strong className="text-stone-100 block mb-1">2. Metodi di Fusione (Blending Modes):</strong>
-                Simili ai canali di Photoshop, determinano come il layer filtrato interagisce matematicamente con i pixel sottostanti.
+                <strong className="text-stone-100 block mb-1">{t('help.2.title')}</strong>
+                {t('help.2.body')}
               </div>
               <div>
-                <strong className="text-stone-100 block mb-1">3. Motore Dither & Colore Avanzato:</strong>
-                Supporto a matrici Bayer, diffusione dell'errore (Floyd-Steinberg, Atkinson), Gradient Map multi-stop e ricolorazioni custom.
+                <strong className="text-stone-100 block mb-1">{t('help.3.title')}</strong>
+                {t('help.3.body')}
               </div>
             </div>
             <div className="pt-2 border-t border-stone-800 flex justify-end">
@@ -1180,7 +1174,7 @@ export default function App() {
                 onClick={() => setIsHelpOpen(false)}
                 className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold rounded text-xs transition"
               >
-                Ho capito, andiamo a creare
+                {t('help.close')}
               </button>
             </div>
           </div>
@@ -1193,7 +1187,7 @@ export default function App() {
           <div className="bg-stone-900 border border-stone-800 rounded-xl max-w-md w-full p-6 flex flex-col gap-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-stone-800 pb-3">
               <h3 className="font-bold text-stone-100 flex items-center gap-2">
-                <Download className="text-amber-500" size={18} /> Esportazione Master Definitiva
+                <Download className="text-amber-500" size={18} /> {t('export.title')}
               </h3>
               <button onClick={() => setIsExportOpen(false)} className="p-1 hover:bg-stone-800 text-stone-400 rounded">
                 <X size={18} />
@@ -1204,16 +1198,17 @@ export default function App() {
               {vaultPayload && (
                 <div className="p-3 rounded bg-red-950/80 border border-red-800 text-red-200 flex flex-col gap-1">
                   <div className="font-bold flex items-center gap-1.5 text-amber-400">
-                    <span>⚠️</span> ATTENZIONE: Steganografia LSB Attiva
+                    <span>⚠️</span> {t('export.warn.title')}
                   </div>
                   <p className="text-[11px] leading-relaxed text-red-300">
-                    Un segreto crittografico/testuale è stato iniettato nei pixel di questa sessione. 
-                    <strong className="text-white"> È obbligatorio esportare in PNG Lossless</strong>: il formato JPEG usa una compressione con perdita che distrugge irrimediabilmente i bit nascosti.
+                    {t('export.warn.body')}{' '}
+                    <strong className="text-white">{t('export.warn.bodyStrong')}</strong>
+                    {t('export.warn.body2')}
                   </p>
                 </div>
               )}
               <div className="flex flex-col gap-1.5">
-                <label className="text-stone-300">Nome del File Master</label>
+                <label className="text-stone-300">{t('export.name')}</label>
                 <input 
                   type="text" 
                   value={exportFileName}
@@ -1223,15 +1218,15 @@ export default function App() {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-stone-300">Formato File</label>
+                <label className="text-stone-300">{t('export.format')}</label>
                 <MechanicalRoller
                   value={exportFormat}
                   onChange={(val) => setExportFormat(val)}
                   options={vaultPayload
-                    ? [{ label: 'PNG Lossless (obbligatorio: LSB attivo)', value: 'image/png' }]
+                    ? [{ label: t('export.png.required'), value: 'image/png' }]
                     : [
-                        { label: 'JPEG Master (Ottimizzato)', value: 'image/jpeg' },
-                        { label: 'PNG Lossless (Massima Fedeltà)', value: 'image/png' },
+                        { label: t('export.jpeg'), value: 'image/jpeg' },
+                        { label: t('export.png'), value: 'image/png' },
                       ]}
                 />
               </div>
@@ -1239,7 +1234,7 @@ export default function App() {
               {exportFormat === 'image/jpeg' && (
                 <div className="flex flex-col gap-1.5">
                   <div className="flex justify-between items-center text-stone-300">
-                    <span>Qualità JPEG</span>
+                    <span>{t('export.quality')}</span>
                     <span className="text-amber-400 font-bold">{exportQuality}%</span>
                   </div>
                   <input 
@@ -1259,13 +1254,13 @@ export default function App() {
                 onClick={() => setIsExportOpen(false)}
                 className="px-4 py-2 bg-stone-800 hover:bg-stone-700 text-stone-300 rounded text-xs transition"
               >
-                Annulla
+                {t('export.cancel')}
               </button>
               <button 
                 onClick={handleExport}
                 className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold rounded text-xs transition flex items-center gap-1.5"
               >
-                <Download size={14} /> Salva Master
+                <Download size={14} /> {t('export.save')}
               </button>
             </div>
           </div>
@@ -1281,14 +1276,14 @@ export default function App() {
               vaultNotice.type === 'success' ? 'text-emerald-400' :
               vaultNotice.type === 'warning' ? 'text-amber-400' : 'text-red-400'
             }`}>
-              {vaultNotice.type === 'success' ? '✔ VAULT SECURE SUCCESS' :
-               vaultNotice.type === 'warning' ? '⚠ VAULT WARNING' : '❌ VAULT ERROR'}
+              {vaultNotice.type === 'success' ? '✔ ' + t('toast.success') :
+               vaultNotice.type === 'warning' ? '⚠ ' + t('toast.warning') : '❌ ' + t('toast.error')}
             </span>
             <button 
               onClick={() => setVaultNotice(null)}
               className="text-stone-400 hover:text-stone-100 px-1.5 py-0.5 bg-stone-800 hover:bg-stone-700 rounded text-[10px]"
             >
-              [CHIUDI]
+              {t('toast.close')}
             </button>
           </div>
           <p className="text-stone-200 leading-relaxed">{vaultNotice.message}</p>

@@ -3,51 +3,57 @@ import { EffectDefinition } from './types';
 export const recolorEffect: EffectDefinition = {
   id: 'recolor',
   name: 'Advanced Color Engine & Palette Pro',
+  nameKey: 'recolor.name',
   description: 'Professional color grading, custom hex palettes, gradient maps, duotone mapping and precise color adjustments.',
+  descriptionKey: 'recolor.desc',
   category: 'color',
   parameters: {
     colorMode: {
       id: 'colorMode',
       label: 'Color Engine Mode',
+      labelKey: 'recolor.param.colorMode',
       type: 'select',
       default: 'preset',
       options: [
-        { label: 'Curated Presets', value: 'preset' },
-        { label: 'Custom Duotone (Hex 1 & 2)', value: 'custom' },
-        { label: 'Gradient Map (Multi-Stop)', value: 'gradient' }
+        { label: 'Tavolozze curate', value: 'preset', labelKey: 'recolor.mode.preset' },
+        { label: 'Duotone personalizzato', value: 'custom', labelKey: 'recolor.mode.custom' },
+        { label: 'Mappa gradiente', value: 'gradient', labelKey: 'recolor.mode.gradient' }
       ]
     },
     preset: {
       id: 'preset',
-      label: 'Preset Palette',
+      label: 'Tavolozza',
+      labelKey: 'recolor.param.preset',
       type: 'select',
       default: 'amber',
       options: [
-        { label: 'Amber Phosphor', value: 'amber' },
-        { label: 'Terminal Green', value: 'green' },
-        { label: 'Cyberpunk Neon', value: 'cyberpunk' },
-        { label: 'Synthwave Sunset', value: 'synthwave' },
-        { label: 'Matrix Code', value: 'matrix' },
-        { label: 'GameBoy Classic', value: 'gameboy' }
+        { label: 'Amber Phosphor', value: 'amber', labelKey: 'recolor.palette.amber' },
+        { label: 'Terminal Green', value: 'green', labelKey: 'recolor.palette.green' },
+        { label: 'Cyberpunk Neon', value: 'cyberpunk', labelKey: 'recolor.palette.cyberpunk' },
+        { label: 'Synthwave Sunset', value: 'synthwave', labelKey: 'recolor.palette.synthwave' },
+        { label: 'Matrix Code', value: 'matrix', labelKey: 'recolor.palette.matrix' },
+        { label: 'GameBoy Classic', value: 'gameboy', labelKey: 'recolor.palette.gameboy' }
       ],
       visibleWhen: { param: 'colorMode', equals: 'preset' }
     },
     gradientPreset: {
       id: 'gradientPreset',
-      label: 'Gradient Map Preset',
+      label: 'Gradiente',
+      labelKey: 'recolor.param.gradientPreset',
       type: 'select',
       default: 'sunset',
       options: [
-        { label: 'Sunset Orange / Purple / Blue', value: 'sunset' },
-        { label: 'Neon Cyber / Pink / Cyan', value: 'neon' },
-        { label: 'Bleach Bypass / Cinematic', value: 'bleach' },
-        { label: 'Solarized Darkroom', value: 'solarized' }
+        { label: 'Sunset Orange / Purple / Blue', value: 'sunset', labelKey: 'recolor.gradient.sunset' },
+        { label: 'Neon Cyber / Pink / Cyan', value: 'neon', labelKey: 'recolor.gradient.neon' },
+        { label: 'Bleach Bypass / Cinematic', value: 'bleach', labelKey: 'recolor.gradient.bleach' },
+        { label: 'Solarized Darkroom', value: 'solarized', labelKey: 'recolor.gradient.solarized' }
       ],
       visibleWhen: { param: 'colorMode', equals: 'gradient' }
     },
     customColor1: {
       id: 'customColor1',
       label: 'Shadow / Base Color (Hex)',
+      labelKey: 'recolor.param.customColor1',
       type: 'string',
       default: '#120a00',
       visibleWhen: { param: 'colorMode', equals: 'custom' }
@@ -55,6 +61,7 @@ export const recolorEffect: EffectDefinition = {
     customColor2: {
       id: 'customColor2',
       label: 'Highlight Color (Hex)',
+      labelKey: 'recolor.param.customColor2',
       type: 'string',
       default: '#ff8c00',
       visibleWhen: { param: 'colorMode', equals: 'custom' }
@@ -62,6 +69,7 @@ export const recolorEffect: EffectDefinition = {
     mix: {
       id: 'mix',
       label: 'Palette Mix / Tint Intensity (%)',
+      labelKey: 'recolor.param.mix',
       type: 'slider',
       min: 0,
       max: 100,
@@ -71,6 +79,7 @@ export const recolorEffect: EffectDefinition = {
     brightness: {
       id: 'brightness',
       label: 'Brightness Adjust',
+      labelKey: 'recolor.param.brightness',
       type: 'slider',
       min: -50,
       max: 50,
@@ -80,6 +89,7 @@ export const recolorEffect: EffectDefinition = {
     contrast: {
       id: 'contrast',
       label: 'Contrast Adjust',
+      labelKey: 'recolor.param.contrast',
       type: 'slider',
       min: 0.5,
       max: 2.0,

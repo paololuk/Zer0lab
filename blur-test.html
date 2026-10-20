@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <title>Zer0lab — QA visiva (blur_optical / recolor)</title>
+  <style>
+    body { background:#0c0a09; color:#e7e5e4; font:13px ui-monospace,Menlo,monospace; padding:14px; }
+    h2 { color:#f59e0b; margin:0 0 10px; }
+    .bar { display:flex; gap:14px; align-items:center; margin-bottom:14px; color:#a8a29e; }
+    .bar input { color:#a8a29e; }
+    #grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px; }
+    .cell { background:#111; border:1px solid #292524; border-radius:4px; padding:6px; }
+    .cell canvas { width:100%; height:auto; display:block; border:1px solid #1c1917; }
+    .cap { color:#f59e0b; font-size:12px; padding:6px 2px 2px; }
+    .cap span { color:#78716c; }
+    @media (max-width:900px) { #grid { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+  </style>
+</head>
+<body>
+  <h2>Zer0lab — QA visiva: blur_optical &amp; recolor</h2>
+  <div class="bar">
+    <label>Immagine: <input id="file" type="file" accept="image/*" /></label>
+    <span id="status"></span>
+  </div>
+  <div id="grid"></div>
+
+  <script type="module">
+    import { renderStack, DEFAULT_DEV } from '/src/engine.ts';
+
+    const blur = (o) => ({
+      effectId: 'blur_optical', enabled: true, blendMode: 'normal', opacity: 1,
+      params: { blurRadius: 0, motionDistance: 0, motionAngle: 0, bokehAmount: 0, bokehThreshold: 190, grainIntensity: 0, ...o },
+    });
+    const recolor = (o) => ({
+      effectId: 'recolor', enabled: true, blendMode: 'normal', opacity: 1,
+      params: { colorMode: 'preset', preset: 'amber', gradientPreset: 'sunset', customColor1: '#120a00', customColor2: '#ff8c00', mix: 100, brightness: 0, contrast: 1, ...o },
+    });
+
+    const CASES = [
+      { name: 'ORIGINALE', stack: [] },
+      { name: 'gaussiana 8px', stack: [blur({ blurRadius: 8 })] },
+      { name: 'motion 14px · 45°', stack: [blur({ motionDistance: 14, motionAngle: 45 })] },
+      { name: 'bokeh 10 · soglia 170', stack: [blur({ bokehAmount: 10, bokehThreshold: 170 })] },
+      { name: 'completo (blur+motion+bokeh)', stack: [blur({ blurRadius: 4, motionDistance: 10, motionAngle: 30, bokehAmount: 8, bokehThreshold: 180 })] },
+      { name: 'grana 35', stack: [blur({ grainIntensity: 35 })] },
+      { name: 'recolor amber', stack: [recolor({})] },
+      { name: 'recolor duotone teal/orange', stack: [recolor({ colorMode: 'custom', customColor1: '#08202a', customColor2: '#ff9a3c' })] },
+      { name: 'recolor gradient sunset', stack: [recolor({ colorMode: 'gradient', gradientPreset: 'sunset' })] },
+    ];
+
+    function toSource(img, maxW = 720) {
+      const s = Math.min(1, maxW / img.width);
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * s));
+      c.height = Math.max(1, Math.round(img.height * s));
+      const x = c.getContext('2d');
+      x.imageSmoothingEnabled = true;
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(img, 0, 0, c.width, c.height);
+      return c;
+    }
+
+    function draw(img) {
+      const grid = document.getElementById('grid');
+      grid.innerHTML = '';
+      const source = toSource(img);
+
+      for (const item of CASES) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        const canvas = document.createElement('canvas');
+        const stats = renderStack(canvas, {
+          source,
+          stack: item.stack,
+          dev: DEFAULT_DEV,
+          scale: 1,
+          backend: 'gpu',
+        });
+        cell.appendChild(canvas);
+        const cap = document.createElement('div');
+        cap.className = 'cap';
+        cap.innerHTML = item.name + ' <span>· ' + stats.backend + ' · ' + stats.ms.toFixed(0) + ' ms</span>';
+        cell.appendChild(cap);
+        grid.appendChild(cell);
+      }
+
+      document.getElementById('status').textContent = source.width + '×' + source.height;
+    }
+
+    const img = new Image();
+    img.onload = () => draw(img);
+    img.onerror = () => {
+      document.getElementById('status').textContent = 'default_cat.jpg non caricato';
+    };
+    img.src = '/default_cat.jpg';
+
+    document.getElementById('file').addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const url = URL.createObjectURL(f);
+      const next = new Image();
+      next.onload = () => { draw(next); URL.revokeObjectURL(url); };
+      next.src = url;
+    });
+  </script>
+</body>
+</html>
