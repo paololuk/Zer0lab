@@ -104,6 +104,24 @@ const CASES: { name: string; stack: LayerSpec[] }[] = [
   { name: 'film_stock Cine 800T pull -1', stack: [
     { effectId: 'film_stock', enabled: true, blendMode: 'normal', opacity: 1, params: { stock: 'cine800t', intensity: 100, tiraggio: -1, grain: 0, halation: 0 } },
   ] },
+  { name: 'recolor preset amber', stack: [
+    { effectId: 'recolor', enabled: true, blendMode: 'normal', opacity: 1, params: { colorMode: 'preset', preset: 'amber', mix: 80, brightness: 5, contrast: 1.2 } },
+  ] },
+  { name: 'recolor custom duotone', stack: [
+    { effectId: 'recolor', enabled: true, blendMode: 'normal', opacity: 1, params: { colorMode: 'custom', customColor1: '#120a00', customColor2: '#00ffcc', mix: 100, brightness: 0, contrast: 1.0 } },
+  ] },
+  { name: 'recolor gradient sunset', stack: [
+    { effectId: 'recolor', enabled: true, blendMode: 'normal', opacity: 1, params: { colorMode: 'gradient', gradientPreset: 'sunset', mix: 100, brightness: 0, contrast: 1.0 } },
+  ] },
+  { name: 'blur_optical gaussian', stack: [
+    { effectId: 'blur_optical', enabled: true, blendMode: 'normal', opacity: 1, params: { blurRadius: 6, motionDistance: 0, motionAngle: 0, bokehAmount: 0, bokehThreshold: 200, grainIntensity: 0 } },
+  ] },
+  { name: 'blur_optical motion', stack: [
+    { effectId: 'blur_optical', enabled: true, blendMode: 'normal', opacity: 1, params: { blurRadius: 0, motionDistance: 12, motionAngle: 45, bokehAmount: 0, bokehThreshold: 200, grainIntensity: 0 } },
+  ] },
+  { name: 'blur_optical bokeh', stack: [
+    { effectId: 'blur_optical', enabled: true, blendMode: 'normal', opacity: 1, params: { blurRadius: 0, motionDistance: 0, motionAngle: 0, bokehAmount: 8, bokehThreshold: 190, grainIntensity: 0 } },
+  ] },
 ];
 
 async function timeBest(backend: 'canvas' | 'gpu', source: HTMLImageElement, stack: LayerSpec[], reps: number): Promise<{ ms: number; stats: RenderStats }> {

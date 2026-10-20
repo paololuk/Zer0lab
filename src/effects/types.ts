@@ -30,6 +30,8 @@ export interface EffectParameter {
    *  dell'immagine. L'engine li scala automaticamente con la risoluzione. */
   unit?: 'px';
   options?: { label: string; value: string }[];
+  /** Mostra il controllo solo quando un altro parametro ha il valore indicato. */
+  visibleWhen?: { param: string; equals: string | string[] };
 }
 
 export interface EffectDefinition {

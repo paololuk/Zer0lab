@@ -86,6 +86,8 @@ export interface GpuEffect {
   id: string;
   /** Catena di passate (corpo del main GLSL). Con `u_img` = uscita precedente. */
   passes: string[];
+  /** Salva l'ingresso di questa passata in `u_aux` per le passate successive. */
+  auxFromPass?: number;
 }
 
 /**
@@ -450,6 +452,170 @@ void main() {
 }`],
   },
 
+  // Port fedele di effects/recolor.ts (preset / duotone / gradient map).
+  recolor: {
+    id: 'recolor',
+    passes: [/* glsl */ `
+vec3 ramp(vec3 a, vec3 b, float t0, float t1, float t) {
+  float f = clamp((t - t0) / max(t1 - t0, 1e-4), 0.0, 1.0);
+  return mix(a, b, f);
+}
+vec3 mappedColor(int mode, int preset, int grad, vec3 c1, vec3 c2, float t) {
+  if (mode == 0) {
+    vec3 shadow = vec3(18.0, 10.0, 0.0);
+    vec3 high = vec3(255.0, 165.0, 0.0);
+    if (preset == 1) { shadow = vec3(0.0, 20.0, 0.0); high = vec3(0.0, 255.0, 65.0); }
+    else if (preset == 2) { shadow = vec3(15.0, 5.0, 30.0); high = vec3(0.0, 255.0, 255.0); }
+    else if (preset == 3) { shadow = vec3(40.0, 10.0, 50.0); high = vec3(255.0, 0.0, 128.0); }
+    else if (preset == 4) { shadow = vec3(0.0, 5.0, 0.0); high = vec3(50.0, 255.0, 50.0); }
+    else if (preset == 5) { shadow = vec3(15.0, 56.0, 15.0); high = vec3(155.0, 188.0, 15.0); }
+    return floor(shadow + (high - shadow) * t + 0.5);
+  } else if (mode == 1) {
+    return floor(c1 * 255.0 + (c2 - c1) * 255.0 * t + 0.5);
+  }
+  if (grad == 0) {
+    if (t < 0.4) return floor(ramp(vec3(10.0, 10.0, 40.0), vec3(180.0, 40.0, 100.0), 0.0, 0.4, t) + 0.5);
+    if (t < 0.75) return floor(ramp(vec3(180.0, 40.0, 100.0), vec3(255.0, 140.0, 0.0), 0.4, 0.75, t) + 0.5);
+    return floor(ramp(vec3(255.0, 140.0, 0.0), vec3(255.0, 230.0, 150.0), 0.75, 1.0, t) + 0.5);
+  } else if (grad == 1) {
+    if (t < 0.5) return floor(ramp(vec3(5.0, 0.0, 20.0), vec3(255.0, 0.0, 128.0), 0.0, 0.5, t) + 0.5);
+    return floor(ramp(vec3(255.0, 0.0, 128.0), vec3(0.0, 255.0, 255.0), 0.5, 1.0, t) + 0.5);
+  } else if (grad == 2) {
+    if (t < 0.5) return floor(ramp(vec3(20.0, 25.0, 30.0), vec3(110.0, 120.0, 130.0), 0.0, 0.5, t) + 0.5);
+    return floor(ramp(vec3(110.0, 120.0, 130.0), vec3(240.0, 245.0, 250.0), 0.5, 1.0, t) + 0.5);
+  }
+  if (t < 0.5) return floor(ramp(vec3(0.0, 43.0, 54.0), vec3(181.0, 137.0, 0.0), 0.0, 0.5, t) + 0.5);
+  return floor(ramp(vec3(181.0, 137.0, 0.0), vec3(253.0, 246.0, 227.0), 0.5, 1.0, t) + 0.5);
+}
+void main() {
+  vec3 c = texture(u_img, vUv).rgb * 255.0;
+  float amount = clamp(u_mix / 100.0, 0.0, 1.0);
+  float lum = dot(c, vec3(0.299, 0.587, 0.114));
+  lum = clamp((lum - 128.0) * u_contrast + 128.0 + u_brightness, 0.0, 255.0) / 255.0;
+  vec3 m = mappedColor(u_colorMode, u_preset, u_gradientPreset, u_customColor1, u_customColor2, lum);
+  vec3 outc = floor(c * (1.0 - amount) + m * amount + 0.5);
+  fragColor = vec4(clamp(outc, 0.0, 255.0) / 255.0, 1.0);
+}`],
+  },
+
+  // Port di effects/blur_optical.ts: gaussiana H/V → motion → bokeh H/V → fusione.
+  blur_optical: {
+    id: 'blur_optical',
+    auxFromPass: 3,
+    passes: [
+      /* glsl */ `
+void main() {
+  vec3 c0 = texture(u_img, vUv).rgb;
+  if (u_blurRadius <= 0.0) { fragColor = vec4(c0, 1.0); return; }
+  float sigma = max(u_blurRadius * 0.5, 0.5);
+  float rr = min(ceil(sigma * 3.0), 32.0);
+  float x = vUv.x * resolution.x;
+  float y = (1.0 - vUv.y) * resolution.y;
+  vec3 sum = vec3(0.0); float wsum = 0.0;
+  for (int d = -32; d <= 32; d++) {
+    if (abs(float(d)) > rr) continue;
+    float w = exp(-float(d * d) / (2.0 * sigma * sigma));
+    float px = clamp(x + float(d), 0.5, resolution.x - 0.5);
+    sum += texture(u_img, vec2(px / resolution.x, 1.0 - y / resolution.y)).rgb * w;
+    wsum += w;
+  }
+  fragColor = vec4(sum / max(wsum, 1e-4), 1.0);
+}`,
+      /* glsl */ `
+void main() {
+  vec3 c0 = texture(u_img, vUv).rgb;
+  if (u_blurRadius <= 0.0) { fragColor = vec4(c0, 1.0); return; }
+  float sigma = max(u_blurRadius * 0.5, 0.5);
+  float rr = min(ceil(sigma * 3.0), 32.0);
+  float x = vUv.x * resolution.x;
+  float y = (1.0 - vUv.y) * resolution.y;
+  vec3 sum = vec3(0.0); float wsum = 0.0;
+  for (int d = -32; d <= 32; d++) {
+    if (abs(float(d)) > rr) continue;
+    float w = exp(-float(d * d) / (2.0 * sigma * sigma));
+    float py = clamp(y + float(d), 0.5, resolution.y - 0.5);
+    sum += texture(u_img, vec2(x / resolution.x, 1.0 - py / resolution.y)).rgb * w;
+    wsum += w;
+  }
+  fragColor = vec4(sum / max(wsum, 1e-4), 1.0);
+}`,
+      /* glsl */ `
+void main() {
+  vec3 c0 = texture(u_img, vUv).rgb;
+  if (u_motionDistance <= 0.0) { fragColor = vec4(c0, 1.0); return; }
+  float samples = min(15.0, u_motionDistance);
+  float rad = radians(u_motionAngle);
+  float cs = cos(rad);
+  float sn = sin(rad);
+  float x = vUv.x * resolution.x;
+  float y = (1.0 - vUv.y) * resolution.y;
+  vec3 sum = vec3(0.0); float count = 0.0;
+  for (int s = 0; s <= 15; s++) {
+    if (float(s) > samples) break;
+    float t = float(s) / samples;
+    float sx = floor(x - cs * u_motionDistance * t + 0.5);
+    float sy = floor(y - sn * u_motionDistance * t + 0.5);
+    if (sx < 0.0 || sx > resolution.x - 1.0 || sy < 0.0 || sy > resolution.y - 1.0) continue;
+    sum += texture(u_img, vec2((sx + 0.5) / resolution.x, 1.0 - (sy + 0.5) / resolution.y)).rgb;
+    count += 1.0;
+  }
+  fragColor = vec4(sum / max(count, 1.0), 1.0);
+}`,
+      /* glsl */ `
+void main() {
+  if (u_bokehAmount <= 0.0) { fragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+  vec3 c = texture(u_img, vUv).rgb * 255.0;
+  float lum = dot(c, vec3(0.299, 0.587, 0.114));
+  if (lum < u_bokehThreshold) {
+    fragColor = vec4(0.0, 0.0, 0.0, 1.0);
+  } else {
+    fragColor = vec4(min(vec3(255.0), c * 1.6) / 255.0, 1.0);
+  }
+}`,
+      /* glsl */ `
+void main() {
+  float r = max(1.0, floor(u_bokehAmount * 2.0 + 0.5));
+  float x = vUv.x * resolution.x;
+  float y = (1.0 - vUv.y) * resolution.y;
+  vec3 sum = vec3(0.0); float count = 0.0;
+  for (int d = -40; d <= 40; d++) {
+    float nx = x + float(d);
+    if (abs(float(d)) > r || nx < 0.0 || nx > resolution.x - 1.0) continue;
+    sum += texture(u_img, vec2((nx + 0.5) / resolution.x, 1.0 - (y + 0.5) / resolution.y)).rgb;
+    count += 1.0;
+  }
+  fragColor = vec4(sum / max(count, 1.0), 1.0);
+}`,
+      /* glsl */ `
+void main() {
+  float r = max(1.0, floor(u_bokehAmount * 2.0 + 0.5));
+  float x = vUv.x * resolution.x;
+  float y = (1.0 - vUv.y) * resolution.y;
+  vec3 sum = vec3(0.0); float count = 0.0;
+  for (int d = -40; d <= 40; d++) {
+    float ny = y + float(d);
+    if (abs(float(d)) > r || ny < 0.0 || ny > resolution.y - 1.0) continue;
+    sum += texture(u_img, vec2((x + 0.5) / resolution.x, 1.0 - (ny + 0.5) / resolution.y)).rgb;
+    count += 1.0;
+  }
+  fragColor = vec4(sum / max(count, 1.0), 1.0);
+}`,
+      /* glsl */ `
+float hash21(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() {
+  vec3 base = texture(u_aux, vUv).rgb;
+  vec3 glow = texture(u_img, vUv).rgb;
+  vec3 c = 1.0 - (1.0 - base) * (1.0 - glow);
+  float g = clamp(u_grainIntensity / 100.0, 0.0, 0.5);
+  if (g > 0.0) {
+    float n = (hash21(floor(vUv * resolution)) - 0.5) * g;
+    c = clamp(c + vec3(n), 0.0, 1.0);
+  }
+  fragColor = vec4(c, 1.0);
+}`,
+    ],
+  },
+
   // Film Stock: colore + grana + halation (4 passate), generato dai profili.
   film_stock: buildFilmStock(),
 };
@@ -586,4 +752,5 @@ export const GPU_WORTH_IT: ReadonlySet<string> = new Set([
   'zone_grain',
   'paper_receipt',
   'film_stock',
+  'blur_optical',
 ]);

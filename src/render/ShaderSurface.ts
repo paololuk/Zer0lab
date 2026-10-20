@@ -21,12 +21,24 @@ interface PassProgram {
   program: WebGLProgram;
   img: WebGLUniformLocation | null;   // u_img: uscita della passata precedente
   src: WebGLUniformLocation | null;   // u_src: layer in ingresso
+  aux: WebGLUniformLocation | null;   // u_aux: snapshot salvato da auxFromPass
   resolution: WebGLUniformLocation | null;
   params: Record<string, WebGLUniformLocation | null>;
   specs: ParamSpec[];
 }
 
-interface EffectProgram { passes: PassProgram[]; }
+interface EffectProgram {
+  passes: PassProgram[];
+  auxFromPass?: number;
+}
+
+function parseHexColor(v: unknown): [number, number, number] {
+  let s = String(v ?? '').replace('#', '').trim();
+  if (s.length === 3) s = s.split('').map((c) => c + c).join('');
+  if (!/^[0-9a-fA-F]{6}$/.test(s)) return [0, 0, 0];
+  const n = parseInt(s, 16);
+  return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
 
 export interface GpuLayer {
   id: string;
@@ -48,10 +60,12 @@ export class ShaderSurface {
   private texB: WebGLTexture | null = null;
   private texP: WebGLTexture | null = null;
   private texQ: WebGLTexture | null = null;
+  private texR: WebGLTexture | null = null;
   private fboA: WebGLFramebuffer | null = null;
   private fboB: WebGLFramebuffer | null = null;
   private fboP: WebGLFramebuffer | null = null;
   private fboQ: WebGLFramebuffer | null = null;
+  private fboR: WebGLFramebuffer | null = null;
 
   private w = 0;
   private h = 0;
@@ -101,7 +115,7 @@ export class ShaderSurface {
 
     const declOf = (p: EffectParameter): string => {
       if (p.type === 'select') return `uniform int u_${p.id};`;
-      if (p.type === 'color') return `uniform vec3 u_${p.id};`;
+      if (p.type === 'color' || p.type === 'string') return `uniform vec3 u_${p.id};`;
       return `uniform float u_${p.id};`; // slider, boolean
     };
     const decls = params.map(declOf).join('\n');
@@ -113,6 +127,7 @@ in vec2 vUv;
 out vec4 fragColor;
 uniform sampler2D u_img;
 uniform sampler2D u_src;
+uniform sampler2D u_aux;
 uniform vec2 resolution;
 ${decls}
 ${body}
@@ -123,13 +138,14 @@ ${body}
         program,
         img: gl.getUniformLocation(program, 'u_img'),
         src: gl.getUniformLocation(program, 'u_src'),
+        aux: gl.getUniformLocation(program, 'u_aux'),
         resolution: gl.getUniformLocation(program, 'resolution'),
         params: Object.fromEntries(params.map((p) => [p.id, gl.getUniformLocation(program, `u_${p.id}`)])),
         specs: params.map((p) => ({ id: p.id, type: p.type, options: p.options })),
       };
     });
 
-    this.effects.set(id, { passes });
+    this.effects.set(id, { passes, auxFromPass: gpu.auxFromPass });
   }
 
   /** Prepara le texture/FBO alla dimensione richiesta. */
@@ -143,8 +159,8 @@ ${body}
       const t = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       return t;
@@ -156,13 +172,14 @@ ${body}
       return f;
     };
 
-    for (const t of [this.texA, this.texB, this.texP, this.texQ]) if (t) gl.deleteTexture(t);
-    for (const f of [this.fboA, this.fboB, this.fboP, this.fboQ]) if (f) gl.deleteFramebuffer(f);
+    for (const t of [this.texA, this.texB, this.texP, this.texQ, this.texR]) if (t) gl.deleteTexture(t);
+    for (const f of [this.fboA, this.fboB, this.fboP, this.fboQ, this.fboR]) if (f) gl.deleteFramebuffer(f);
 
     this.texA = mkTex(); this.fboA = mkFbo(this.texA);
     this.texB = mkTex(); this.fboB = mkFbo(this.texB);
     this.texP = mkTex(); this.fboP = mkFbo(this.texP);
     this.texQ = mkTex(); this.fboQ = mkFbo(this.texQ);
+    this.texR = mkTex(); this.fboR = mkFbo(this.texR);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
@@ -217,6 +234,14 @@ ${body}
       let passIn: WebGLTexture = accumTex;
       for (let i = 0; i < ep.passes.length; i++) {
         const pp = ep.passes[i];
+        if (i === ep.auxFromPass) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, this.fboR);
+          gl.viewport(0, 0, w, h);
+          gl.useProgram(this.blit);
+          this.bindTex(0, passIn);
+          if (this.blitTex) gl.uniform1i(this.blitTex, 0);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
         const outTex = (i % 2 === 0) ? this.texP! : this.texQ!;
         const outFbo = (i % 2 === 0) ? this.fboP! : this.fboQ!;
         gl.bindFramebuffer(gl.FRAMEBUFFER, outFbo);
@@ -224,8 +249,10 @@ ${body}
         gl.useProgram(pp.program);
         this.bindTex(0, passIn);
         this.bindTex(1, accumTex);
+        this.bindTex(2, this.texR);
         if (pp.img) gl.uniform1i(pp.img, 0);
         if (pp.src) gl.uniform1i(pp.src, 1);
+        if (pp.aux) gl.uniform1i(pp.aux, 2);
         if (pp.resolution) gl.uniform2f(pp.resolution, w, h);
         for (const spec of pp.specs) {
           const loc = pp.params[spec.id];
@@ -236,6 +263,9 @@ ${body}
             gl.uniform1i(loc, idx);
           } else if (spec.type === 'boolean') {
             gl.uniform1f(loc, v ? 1 : 0);
+          } else if (spec.type === 'color' || spec.type === 'string') {
+            const [r, g, b] = parseHexColor(v);
+            gl.uniform3f(loc, r, g, b);
           } else {
             gl.uniform1f(loc, Number(v) || 0);
           }

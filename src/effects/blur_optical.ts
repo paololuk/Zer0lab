@@ -4,7 +4,7 @@ export const blurOpticalEffect: EffectDefinition = {
   id: 'blur_optical',
   name: 'Pro Optical Blur & Atmosphere Suite',
   description: 'Unified cinematic suite: Gaussian softness, directional Motion Blur, optical Bokeh highlights, and analog Film Grain.',
-  category: 'pro',
+  category: 'texture',
   parameters: {
     blurRadius: {
       id: 'blurRadius',

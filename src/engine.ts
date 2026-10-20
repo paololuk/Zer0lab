@@ -162,7 +162,7 @@ export function buildCurveLUT(curve: string): Uint8Array {
   for (let i = 0; i < 256; i++) {
     let v = i / 255;
     if (curve === 's-curve') {
-      v = v < 0.5 ? 2 * v * v : 1 - Math.pow(-2 * val + 2, 2) / 2; // Fixed val->v
+      v = v < 0.5 ? 2 * v * v : 1 - Math.pow(-2 * v + 2, 2) / 2;
     } else if (curve === 'matte') {
       v = v * 0.75 + 0.15;
     } else if (curve === 'high-contrast') {
@@ -257,7 +257,7 @@ export function lastGpuError(): string | null {
  * blend mode è supportato e i suoi parametri sono di tipo gestibile
  * (slider / boolean / select). `worthIt` = almeno un effetto "pesante".
  */
-const GPU_PARAM_TYPES = new Set(['slider', 'boolean', 'select']);
+const GPU_PARAM_TYPES = new Set(['slider', 'boolean', 'select', 'string', 'color']);
 
 function gpuSupport(stack: LayerSpec[]): { capable: boolean; worthIt: boolean } {
   let any = false;

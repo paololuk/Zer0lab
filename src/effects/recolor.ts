@@ -29,7 +29,8 @@ export const recolorEffect: EffectDefinition = {
         { label: 'Synthwave Sunset', value: 'synthwave' },
         { label: 'Matrix Code', value: 'matrix' },
         { label: 'GameBoy Classic', value: 'gameboy' }
-      ]
+      ],
+      visibleWhen: { param: 'colorMode', equals: 'preset' }
     },
     gradientPreset: {
       id: 'gradientPreset',
@@ -41,19 +42,22 @@ export const recolorEffect: EffectDefinition = {
         { label: 'Neon Cyber / Pink / Cyan', value: 'neon' },
         { label: 'Bleach Bypass / Cinematic', value: 'bleach' },
         { label: 'Solarized Darkroom', value: 'solarized' }
-      ]
+      ],
+      visibleWhen: { param: 'colorMode', equals: 'gradient' }
     },
     customColor1: {
       id: 'customColor1',
       label: 'Shadow / Base Color (Hex)',
       type: 'string',
-      default: '#120a00'
+      default: '#120a00',
+      visibleWhen: { param: 'colorMode', equals: 'custom' }
     },
     customColor2: {
       id: 'customColor2',
       label: 'Highlight Color (Hex)',
       type: 'string',
-      default: '#ff8c00'
+      default: '#ff8c00',
+      visibleWhen: { param: 'colorMode', equals: 'custom' }
     },
     mix: {
       id: 'mix',

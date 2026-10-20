@@ -776,7 +776,15 @@ export default function App() {
               {/* EFFECT SPECIFIC PARAMETERS FIRST */}
               <div className="flex flex-col gap-3">
                 <div className="text-[10px] text-amber-500 uppercase tracking-widest font-bold mb-1">🎛️ Parametri & Regolazioni Effetto</div>
-                {Object.entries(selectedEffectDef.parameters).map(([paramKey, pDef]) => {
+                {Object.entries(selectedEffectDef.parameters)
+                  .filter(([, pDef]) => {
+                    if (!pDef.visibleWhen) return true;
+                    const dep = selectedItem.params[pDef.visibleWhen.param]
+                      ?? selectedEffectDef.parameters[pDef.visibleWhen.param]?.default;
+                    const eq = pDef.visibleWhen.equals;
+                    return Array.isArray(eq) ? eq.includes(String(dep)) : String(dep) === eq;
+                  })
+                  .map(([paramKey, pDef]) => {
                   const val = selectedItem.params[paramKey] ?? pDef.default;
                   return (
                     <div key={paramKey} className="flex flex-col gap-1">

@@ -1,10 +1,10 @@
 import { EffectDefinition } from './types';
 
 export const blocksEffect: EffectDefinition = {
-  id: 'blocks',
+  id: 'mosaic',
   name: 'Lego Blocks Mosaic',
   description: 'Transform images into 3D brick mosaics with raised studs and side shading.',
-  category: 'artistic',
+  category: 'texture',
   parameters: {
     blockSize: {
       id: 'blockSize',

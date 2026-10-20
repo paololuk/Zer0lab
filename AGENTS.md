@@ -1,0 +1,85 @@
+# AGENTS.md — Zer0lab Vol.1 (Camera oscura)
+
+Istruzioni per agenti che lavorano in questo repo. Vale per qualsiasi modello
+usato tramite OpenCode (e per gli altri strumenti che leggono `AGENTS.md`).
+
+## Cos'è
+
+App browser del **Vol.1**: laboratorio di effetti fotografici non distruttivi
+con estetica camera oscura analogica. Il repo gemello `../zer0labv2` contiene
+documenti, chat esportate, `zer0core` e il Vol.2 — non è il codice del Vol.1.
+
+## Stack
+
+- React 18 + TypeScript + Tailwind, Vite 5, pnpm.
+- Motore: pipeline non distruttiva a layer su Canvas 2D (`src/engine.ts`).
+- Percorso GPU WebGL con **parità** rispetto a Canvas2D (`src/render/`,
+  `src/gpuparity.ts`).
+- `dist/` è committato: se cambi il codice, rigeneralo.
+
+## Comandi
+
+```bash
+pnpm install     # node_modules non è versionato
+pnpm dev         # dev server (http://localhost:5173)
+pnpm build       # build in dist/
+pnpm preview     # anteprima build
+```
+
+Non esiste una suite di test automatica. I banchi di prova sono pagine da
+aprire in un browser **vero** (serve WebGL):
+
+- `http://localhost:5173/gpu-test.html` — parità Canvas2D vs GPU
+- `http://localhost:5173/film-test.html` — griglia Film Stock / grana / ritagli
+
+## Struttura
+
+- `src/effects/` — un file per motore; registrazione in `effects/registry.ts`,
+  tipi in `effects/types.ts`.
+- `src/engine.ts` — rendering dello stack e `GPU_EFFECTS` / `GPU_WORTH_IT`.
+- `src/render/shaders.ts`, `src/render/ShaderSurface.ts` — shader GPU.
+- `src/lib/scratch.ts` — pool di canvas riusabili; indici riservati (0 layer,
+  1..8 effetti, 9 istogramma). Non trattenere le superfici tra frame.
+- `src/lib/steganography.ts` — Darkroom Vault (LSB, richiede export PNG).
+- `src/components/VideoDatamosh.tsx` — lab video.
+- `test_script.js` è un prototipo legacy, non fa parte della build.
+
+## Convenzioni
+
+- Commit in **italiano**, che spieghino causa ed effetto (non solo "fix").
+- Ogni effetto con variante GPU deve mantenere la parità col Canvas2D e va
+  verificato con `gpu-test.html`; la soglia usata finora è diff <= 0.06.
+- Niente dipendenze nuove senza necessità reale.
+- Telemetria/temporanei in `.scratch/` (ignorata da git).
+- Immagini di test locali non vanno committate.
+- **Mai** committare segreti, token o chiavi API.
+
+## Stato (2026-10-20)
+
+- Versione: **1.1.5**. Ultimo lavoro: Film Stock "tiraggio" ISO/push-pull
+  (commit `e6e3caa`), con grana, halation e 15 profili; logica doppia
+  Canvas2D/GPU.
+- 17 effetti nel registry; **13 su GPU**, 4 solo Canvas2D: `ascii`, `glitch`,
+  `dither`, `pixel_sort`.
+- `ShaderSurface` supporta uno snapshot per passata (`auxFromPass` → `u_aux`),
+  usato dal bokeh di `blur_optical`. I parametri `string` sono trattati come
+  colori hex (`vec3`).
+- Debiti chiusi: orfani rimossi, id/categorie allineati, s-curve corretta.
+  Resta aperta la decisione sugli effetti video.
+- Limite noto: il Video Datamosh è smear da feedback, non datamosh reale
+  (decisione registrata nel Piano di Fattibilità: datamosh vero nel Vol.X).
+
+## Ambiente di questa macchina
+
+- La sandbox OpenCode (Flatpak) **non ha Node/npm/pnpm**: `pnpm dev/build`
+  vanno lanciati dal terminale host, oppure va installato Node user-local.
+- `gh` è in `~/.local/bin`; l'autenticazione vive fuori dal repo e non va
+  copiata qui.
+- Non fare `push` se non richiesto esplicitamente.
+
+## Memoria esterna
+
+Le conversazioni esportate stanno in `../zer0labv2/chat/` (Markdown + JSON
+re-importabile). Strumenti: `../zer0labv2/strumenti/salva.sh` (export + push) e
+`carica.sh` (pull + import). I documenti di progetto sono nella radice di
+`../zer0labv2/`.

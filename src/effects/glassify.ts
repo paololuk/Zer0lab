@@ -1,10 +1,10 @@
 import { EffectDefinition } from './types';
 
 export const glassifyEffect: EffectDefinition = {
-  id: 'glassify',
+  id: 'glass',
   name: 'Glassify Refraction & Frost',
   description: 'Simulate light refraction, distortion, and frosted glass textures across the image.',
-  category: 'artistic',
+  category: 'distortion',
   parameters: {
     refraction: {
       id: 'refraction',

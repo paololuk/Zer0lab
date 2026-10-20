@@ -4,7 +4,7 @@ export const paperReceiptEffect: EffectDefinition = {
   id: 'paper_receipt',
   name: 'Receipt & Thin Paper Scan',
   description: 'Simulates thermal receipt paper, xerox scans, and textured thin paper overlays.',
-  category: 'generate',
+  category: 'retro',
   parameters: {
     paperStyle: {
       id: 'paperStyle',
