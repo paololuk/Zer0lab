@@ -1,12 +1,12 @@
 import React, { useRef, useEffect, useState, useMemo, useReducer } from 'react';
-import { Sliders, RefreshCw, Download, Image as ImageIcon, Sparkles, Plus, Trash2, ArrowUp, ArrowDown, Eye, EyeOff, Layers, Bookmark, Check, HelpCircle, X, Shuffle, ZoomIn, ZoomOut, Maximize2, Video, FlaskConical } from 'lucide-react';
+import { Sliders, RefreshCw, Download, Image as ImageIcon, Sparkles, Plus, Trash2, ArrowUp, ArrowDown, Eye, EyeOff, Layers, Bookmark, Check, HelpCircle, X, Shuffle, ZoomIn, ZoomOut, Maximize2, Video, FlaskConical, Undo2, Redo2 } from 'lucide-react';
 import { effectsRegistry } from './effects/registry';
 import { VideoDatamosh } from './components/VideoDatamosh';
 import { embedSecret, extractSecret, SecretPayload } from './lib/steganography';
 import { renderStack, computeHistogram, type DevState } from './engine';
 import { t, useLang, setLang } from './i18n';
 import { DEFAULT_PRESETS, type StackPreset } from './presets';
-import { editorReducer, initialEditorState, type StackItem } from './editorState';
+import { historyReducer, initialHistoryState, createEmptyEditorState, type StackItem } from './editorState';
 
 const BLEND_MODES = [
   { label: 'Normal', value: 'normal' },
@@ -118,12 +118,36 @@ export default function App() {
   const [imageSrc, setImageSrc] = useState<string>('/default_cat.jpg');
   const [originalImage, setOriginalImage] = useState<HTMLImageElement | null>(null);
   
-  const [editor, dispatch] = useReducer(editorReducer, initialEditorState);
+  const [history, dispatch] = useReducer(historyReducer, initialHistoryState);
+  const editor = history.present;
   const { stack, dev } = editor;
-  const setStack = (next: StackItem[] | ((prev: StackItem[]) => StackItem[])) => {
-    dispatch({ type: 'stack', updater: typeof next === 'function' ? next : () => next });
+  const canUndo = history.past.length > 0;
+  const canRedo = history.future.length > 0;
+  const undo = () => dispatch({ type: 'undo' });
+  const redo = () => dispatch({ type: 'redo' });
+  const resetEditor = () => dispatch({ type: 'reset', state: createEmptyEditorState() });
+  const setStack = (next: StackItem[] | ((prev: StackItem[]) => StackItem[]), mergeKey?: string) => {
+    dispatch({ type: 'stack', updater: typeof next === 'function' ? next : () => next, mergeKey });
   };
-  const setDev = (patch: Partial<DevState>) => dispatch({ type: 'dev', patch });
+  const setDev = (patch: Partial<DevState>, mergeKey?: string) => dispatch({ type: 'dev', patch, mergeKey });
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey)) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      const key = e.key.toLowerCase();
+      if (key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        dispatch({ type: 'undo' });
+      } else if ((key === 'z' && e.shiftKey) || key === 'y') {
+        e.preventDefault();
+        dispatch({ type: 'redo' });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const [selectedInstanceId, setSelectedInstanceId] = useState<string>('init-rec-1');
   const [addEffectId, setAddEffectId] = useState<string>('dither');
   
@@ -154,12 +178,12 @@ export default function App() {
   const devCurve = dev.curve;
 
   const setDevEnabled = (v: boolean) => setDev({ enabled: v });
-  const setDevExposure = (v: number) => setDev({ exposure: v });
-  const setDevBrightness = (v: number) => setDev({ brightness: v });
-  const setDevContrast = (v: number) => setDev({ contrast: v });
-  const setDevHighlights = (v: number) => setDev({ highlights: v });
-  const setDevShadows = (v: number) => setDev({ shadows: v });
-  const setDevRotation = (v: number) => setDev({ rotation: v });
+  const setDevExposure = (v: number) => setDev({ exposure: v }, 'dev:exposure');
+  const setDevBrightness = (v: number) => setDev({ brightness: v }, 'dev:brightness');
+  const setDevContrast = (v: number) => setDev({ contrast: v }, 'dev:contrast');
+  const setDevHighlights = (v: number) => setDev({ highlights: v }, 'dev:highlights');
+  const setDevShadows = (v: number) => setDev({ shadows: v }, 'dev:shadows');
+  const setDevRotation = (v: number) => setDev({ rotation: v }, 'dev:rotation');
   const setDevCurve = (v: string) => setDev({ curve: v });
 
   const MAX_PREVIEW_SIDE = 1600;
@@ -282,25 +306,28 @@ export default function App() {
     setStack(stack.map(s => s.instanceId === instanceId ? { ...s, enabled: !s.enabled } : s));
   };
 
-  const updateSelectedParam = (paramKey: string, val: any) => {
+  const updateSelectedParams = (patch: Record<string, any>, mergeKey?: string) => {
     setStack(prev => prev.map(s => {
       if (s.instanceId !== selectedInstanceId) return s;
-      return {
-        ...s,
-        params: {
-          ...s.params,
-          [paramKey]: val
-        }
-      };
-    }));
+      return { ...s, params: { ...s.params, ...patch } };
+    }), mergeKey);
+  };
+
+  const updateSelectedParam = (paramKey: string, val: any) => {
+    const sel = stack.find(s => s.instanceId === selectedInstanceId);
+    const pDef = sel ? effectsRegistry[sel.effectId]?.parameters[paramKey] : undefined;
+    const mergeKey = pDef && pDef.type !== 'select' && pDef.type !== 'boolean'
+      ? `param:${selectedInstanceId}:${paramKey}`
+      : undefined;
+    updateSelectedParams({ [paramKey]: val }, mergeKey);
   };
 
   const updateSelectedBlend = (blendMode: string) => {
-    setStack(stack.map(s => s.instanceId === selectedInstanceId ? { ...s, blendMode } : s));
+    setStack(prev => prev.map(s => s.instanceId === selectedInstanceId ? { ...s, blendMode } : s));
   };
 
   const updateSelectedOpacity = (opacity: number) => {
-    setStack(stack.map(s => s.instanceId === selectedInstanceId ? { ...s, opacity } : s));
+    setStack(prev => prev.map(s => s.instanceId === selectedInstanceId ? { ...s, opacity } : s), `opacity:${selectedInstanceId}`);
   };
 
   const randomizeSelectedParams = () => {
@@ -431,15 +458,8 @@ export default function App() {
       if (prev.startsWith('blob:')) URL.revokeObjectURL(prev);
       return url;
     });
-    setStack([]);
+    resetEditor();
     setSelectedInstanceId('');
-    setDevExposure(0);
-    setDevBrightness(0);
-    setDevContrast(0);
-    setDevHighlights(0);
-    setDevShadows(0);
-    setDevRotation(0);
-    setDevCurve('linear');
     setIsFixOpen(false);
     setVaultNotice({ type: 'success', message: t('msg.fixed') });
   };
@@ -455,8 +475,7 @@ export default function App() {
     if (!r.width || !r.height) return;
     const u = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
     const v = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
-    updateSelectedParam('centerX', Math.round(u * 100));
-    updateSelectedParam('centerY', Math.round(v * 100));
+    updateSelectedParams({ centerX: Math.round(u * 100), centerY: Math.round(v * 100) }, `mask:${selectedInstanceId}`);
   };
 
   useEffect(() => {
@@ -570,7 +589,7 @@ export default function App() {
                 </button>
               </div>
               <button 
-                onClick={() => { setDevExposure(0); setDevBrightness(0); setDevContrast(0); setDevHighlights(0); setDevShadows(0); setDevRotation(0); setDevCurve('linear'); }}
+                onClick={() => setDev({ exposure: 0, brightness: 0, contrast: 0, highlights: 0, shadows: 0, rotation: 0, curve: 'linear' })}
                 className="text-[10px] text-stone-500 hover:text-amber-400 underline font-mono"
               >
                 {t('ui.adjustments.reset')}
@@ -999,8 +1018,10 @@ export default function App() {
             const step = e.deltaY < 0 ? 2 : -2;
             const both = !e.shiftKey && !e.altKey;
             const clamp = (v: number) => Math.max(2, Math.min(100, v));
-            if (both || e.shiftKey) updateSelectedParam('radiusX', clamp(n(p.radiusX, 30) + step));
-            if (both || e.altKey) updateSelectedParam('radiusY', clamp(n(p.radiusY, 30) + step));
+            const patch: Record<string, number> = {};
+            if (both || e.shiftKey) patch.radiusX = clamp(n(p.radiusX, 30) + step);
+            if (both || e.altKey) patch.radiusY = clamp(n(p.radiusY, 30) + step);
+            updateSelectedParams(patch, `mask:${selectedInstanceId}`);
           }}
         >
           <div 
@@ -1043,6 +1064,25 @@ export default function App() {
           >
             <Maximize2 size={14} /> {t('ui.zoom.fit')}
           </button>
+          <div className="w-px h-4 bg-stone-700"></div>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={undo}
+              disabled={!canUndo}
+              title={t('ui.undo.title')}
+              className="p-1 rounded text-stone-300 hover:bg-stone-800 disabled:opacity-30"
+            >
+              <Undo2 size={14} />
+            </button>
+            <button
+              onClick={redo}
+              disabled={!canRedo}
+              title={t('ui.redo.title')}
+              className="p-1 rounded text-stone-300 hover:bg-stone-800 disabled:opacity-30"
+            >
+              <Redo2 size={14} />
+            </button>
+          </div>
           <div className="w-px h-4 bg-stone-700"></div>
           <button
             onClick={() => setLang(lang === 'it' ? 'en' : 'it')}
