@@ -22,12 +22,15 @@ documenti, chat esportate, `zer0core` e il Vol.2 — non è il codice del Vol.1.
 ```bash
 pnpm install     # node_modules non è versionato
 pnpm dev         # dev server (http://localhost:5173)
+pnpm check       # tsc --noEmit
+pnpm test        # Vitest: preset + logica pura
 pnpm build       # build in dist/
 pnpm preview     # anteprima build
 ```
 
-Non esiste una suite di test automatica. I banchi di prova sono pagine da
-aprire in un browser **vero** (serve WebGL):
+I test automatici (Vitest) coprono la logica pura e la validità dei preset.
+I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
+(serve WebGL):
 
 - `http://localhost:5173/gpu-test.html` — parità Canvas2D vs GPU
 - `http://localhost:5173/film-test.html` — griglia Film Stock / grana / ritagli
@@ -37,6 +40,7 @@ aprire in un browser **vero** (serve WebGL):
 
 - `src/effects/` — un file per motore; registrazione in `effects/registry.ts`,
   tipi in `effects/types.ts`.
+- `src/presets.ts` — preset di fabbrica, validati da `src/presets.test.ts`.
 - `src/engine.ts` — rendering dello stack e `GPU_EFFECTS` / `GPU_WORTH_IT`.
 - `src/render/shaders.ts`, `src/render/ShaderSurface.ts` — shader GPU.
 - `src/lib/scratch.ts` — pool di canvas riusabili; indici riservati (0 layer,
@@ -50,6 +54,8 @@ aprire in un browser **vero** (serve WebGL):
 - Commit in **italiano**, che spieghino causa ed effetto (non solo "fix").
 - Ogni effetto con variante GPU deve mantenere la parità col Canvas2D e va
   verificato con `gpu-test.html`; la soglia usata finora è diff <= 0.06.
+- I preset di fabbrica stanno in `src/presets.ts`: ogni parametro deve esistere
+  nell'effetto e rientrare nei range. `pnpm test` lo verifica.
 - Niente dipendenze nuove senza necessità reale.
 - Telemetria/temporanei in `.scratch/` (ignorata da git).
 - Immagini di test locali non vanno committate.
@@ -84,8 +90,9 @@ aprire in un browser **vero** (serve WebGL):
   usato dal bokeh di `blur_optical`. I parametri `string` sono trattati come
   colori hex (`vec3`).
 - Debiti chiusi: orfani rimossi, id/categorie allineati, s-curve corretta.
-- Debiti aperti: preset di fabbrica con parametri vecchi; nessun salvataggio
-  progetto; niente undo/redo; niente test automatici/CI.
+- Debiti aperti: nessun salvataggio progetto; niente undo/redo.
+- Preset di fabbrica riparati e coperti da `src/presets.test.ts`; CI GitHub
+  Actions (`.github/workflows/ci.yml`) esegue check + test + build.
 - Decisione video **chiusa** (20/10/2026): niente effetti video di nuovo tipo nel
   Vol.1; architettura video-ready; varianti video di effetti esistenti solo più
   avanti. Dettagli in `../zer0labv2/Zer0lab - Vol1 - Architettura (...).md` §9.

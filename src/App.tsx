@@ -5,6 +5,7 @@ import { VideoDatamosh } from './components/VideoDatamosh';
 import { embedSecret, extractSecret, SecretPayload } from './lib/steganography';
 import { renderStack, computeHistogram, type DevState } from './engine';
 import { t, useLang, setLang } from './i18n';
+import { DEFAULT_PRESETS, type StackPreset } from './presets';
 
 interface StackItem {
   instanceId: string;
@@ -14,44 +15,6 @@ interface StackItem {
   opacity: number; // 0 to 1
   params: Record<string, any>;
 }
-
-interface StackPreset {
-  name: string;
-  items: Array<{
-    effectId: string;
-    enabled: boolean;
-    blendMode: string;
-    opacity: number;
-    params: Record<string, any>;
-  }>;
-}
-
-const DEFAULT_PRESETS: Record<string, StackPreset> = {
-  'Cinematic Amber Sunset': {
-    name: 'Cinematic Amber Sunset',
-    items: [
-      { effectId: 'halation', enabled: true, blendMode: 'screen', opacity: 1.0, params: { threshold: 180, radius: 10, intensity: 1.2, tint: 'amber' } },
-      { effectId: 'recolor', enabled: true, blendMode: 'normal', opacity: 0.8, params: { colorMode: 'preset', preset: 'amber', gradientPreset: 'sunset', customColor1: '#120a00', customColor2: '#ff8c00', mix: 80, brightness: 5, contrast: 1.2 } },
-      { effectId: 'blur_optical', enabled: true, blendMode: 'normal', opacity: 0.3, params: { blurType: 'bokeh', radius: 4, grain: 15 } }
-    ]
-  },
-  'Cyberpunk CRT Glitch': {
-    name: 'Cyberpunk CRT Glitch',
-    items: [
-      { effectId: 'spatial', enabled: true, blendMode: 'normal', opacity: 1.0, params: { mode: 'pinch', amount: 35, freq: 5 } },
-      { effectId: 'recolor', enabled: true, blendMode: 'screen', opacity: 0.9, params: { colorMode: 'preset', preset: 'cyberpunk', gradientPreset: 'neon', customColor1: '#0f051e', customColor2: '#00ffff', mix: 100, brightness: 0, contrast: 1.3 } },
-      { effectId: 'scanline', enabled: true, blendMode: 'overlay', opacity: 0.7, params: { density: 3, opacity: 50, flicker: 10 } },
-      { effectId: 'glitch', enabled: true, blendMode: 'normal', opacity: 0.4, params: { slices: 6, displacement: 15, rgbSplit: 8 } }
-    ]
-  },
-  'Thermal Receipt Scan': {
-    name: 'Thermal Receipt Scan',
-    items: [
-      { effectId: 'paper_receipt', enabled: true, blendMode: 'multiply', opacity: 1.0, params: { scanType: 'receipt', threshold: 130, contrast: 1.5, grain: 25 } },
-      { effectId: 'dither', enabled: true, blendMode: 'normal', opacity: 1.0, params: { matrix: 'bayer4x4', palette: 'amber', scale: 2 } }
-    ]
-  }
-};
 
 const BLEND_MODES = [
   { label: 'Normal', value: 'normal' },
