@@ -65,20 +65,27 @@ aprire in un browser **vero** (serve WebGL):
 - Lingua: `useLang()` + `setLang()`; persistita in `localStorage`
   (`zer0lab_lang`), default da `navigator.language`.
 - Aggiungere sempre **entrambe** le lingue (fallback: italiano).
-- Non ancora tradotti: modali Vault / Help / Export, `VideoDatamosh`, preset
-  di fabbrica.
+- Non ancora tradotti: `VideoDatamosh` e i nomi dei preset di fabbrica.
 
-## Stato (2026-10-20)
+## Stato (2026-10-21)
 
-- Versione: **1.1.5**. Ultimo lavoro: Film Stock "tiraggio" ISO/push-pull
-  (commit `e6e3caa`), con grana, halation e 15 profili; logica doppia
-  Canvas2D/GPU.
-- 17 effetti nel registry; **13 su GPU**, 4 solo Canvas2D: `ascii`, `glitch`,
+- Versione: **1.1.5**. Ultimo lavoro: camera oscura (commit `ac019bf`) —
+  Dodge & Burn, evidenziazione strumenti e Fissaggio.
+- 18 effetti nel registry; **14 su GPU**, 4 solo Canvas2D: `ascii`, `glitch`,
   `dither`, `pixel_sort`.
+- Camera oscura: 5 effetti con flag `darkroom` (`film_stock`, `dodge_burn`,
+  `halation`, `zone_grain`, `bleach_bypass`), sempre disponibili ed evidenziati
+  con pallino/emoji rossa.
+- `dodge_burn`: maschera ellittica (stop 1/3, centro, raggi, rotazione,
+  sfumatura), drag sul canvas e rotella; Canvas2D + GPU.
+- Fissaggio: cuoce stack + adjustments a piena risoluzione, svuota lo stack;
+  irreversibile (in-session: per conservarlo va esportato).
 - `ShaderSurface` supporta uno snapshot per passata (`auxFromPass` → `u_aux`),
   usato dal bokeh di `blur_optical`. I parametri `string` sono trattati come
   colori hex (`vec3`).
 - Debiti chiusi: orfani rimossi, id/categorie allineati, s-curve corretta.
+- Debiti aperti: preset di fabbrica con parametri vecchi; nessun salvataggio
+  progetto; niente undo/redo; niente test automatici/CI.
 - Decisione video **chiusa** (20/10/2026): niente effetti video di nuovo tipo nel
   Vol.1; architettura video-ready; varianti video di effetti esistenti solo più
   avanti. Dettagli in `../zer0labv2/Zer0lab - Vol1 - Architettura (...).md` §9.
