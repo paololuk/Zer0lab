@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState, useMemo } from 'react';
+import React, { useRef, useEffect, useState, useMemo, useReducer } from 'react';
 import { Sliders, RefreshCw, Download, Image as ImageIcon, Sparkles, Plus, Trash2, ArrowUp, ArrowDown, Eye, EyeOff, Layers, Bookmark, Check, HelpCircle, X, Shuffle, ZoomIn, ZoomOut, Maximize2, Video, FlaskConical } from 'lucide-react';
 import { effectsRegistry } from './effects/registry';
 import { VideoDatamosh } from './components/VideoDatamosh';
@@ -6,15 +6,7 @@ import { embedSecret, extractSecret, SecretPayload } from './lib/steganography';
 import { renderStack, computeHistogram, type DevState } from './engine';
 import { t, useLang, setLang } from './i18n';
 import { DEFAULT_PRESETS, type StackPreset } from './presets';
-
-interface StackItem {
-  instanceId: string;
-  effectId: string;
-  enabled: boolean;
-  blendMode: string;
-  opacity: number; // 0 to 1
-  params: Record<string, any>;
-}
+import { editorReducer, initialEditorState, type StackItem } from './editorState';
 
 const BLEND_MODES = [
   { label: 'Normal', value: 'normal' },
@@ -126,7 +118,12 @@ export default function App() {
   const [imageSrc, setImageSrc] = useState<string>('/default_cat.jpg');
   const [originalImage, setOriginalImage] = useState<HTMLImageElement | null>(null);
   
-  const [stack, setStack] = useState<StackItem[]>([]);
+  const [editor, dispatch] = useReducer(editorReducer, initialEditorState);
+  const { stack, dev } = editor;
+  const setStack = (next: StackItem[] | ((prev: StackItem[]) => StackItem[])) => {
+    dispatch({ type: 'stack', updater: typeof next === 'function' ? next : () => next });
+  };
+  const setDev = (patch: Partial<DevState>) => dispatch({ type: 'dev', patch });
   const [selectedInstanceId, setSelectedInstanceId] = useState<string>('init-rec-1');
   const [addEffectId, setAddEffectId] = useState<string>('dither');
   
@@ -147,25 +144,23 @@ export default function App() {
   const [exportQuality, setExportQuality] = useState<number>(92);
   
   const [zoomLevel, setZoomLevel] = useState<number>(100);
-  const [devExposure, setDevExposure] = useState<number>(0);
-  const [devBrightness, setDevBrightness] = useState<number>(0);
-  const [devContrast, setDevContrast] = useState<number>(0);
-  const [devHighlights, setDevHighlights] = useState<number>(0);
-  const [devShadows, setDevShadows] = useState<number>(0);
-  const [devRotation, setDevRotation] = useState<number>(0);
-  const [devCurve, setDevCurve] = useState<string>('linear');
-  const [devEnabled, setDevEnabled] = useState<boolean>(true);
-  const dev: DevState = useMemo(() => ({
-    enabled: devEnabled,
-    exposure: devExposure,
-    contrast: devContrast,
-    brightness: devBrightness,
-    highlights: devHighlights,
-    shadows: devShadows,
-    rotation: devRotation,
-    curve: devCurve,
-  }), [devEnabled, devExposure, devContrast, devBrightness,
-      devHighlights, devShadows, devRotation, devCurve]);
+  const devEnabled = dev.enabled;
+  const devExposure = dev.exposure;
+  const devBrightness = dev.brightness;
+  const devContrast = dev.contrast;
+  const devHighlights = dev.highlights;
+  const devShadows = dev.shadows;
+  const devRotation = dev.rotation;
+  const devCurve = dev.curve;
+
+  const setDevEnabled = (v: boolean) => setDev({ enabled: v });
+  const setDevExposure = (v: number) => setDev({ exposure: v });
+  const setDevBrightness = (v: number) => setDev({ brightness: v });
+  const setDevContrast = (v: number) => setDev({ contrast: v });
+  const setDevHighlights = (v: number) => setDev({ highlights: v });
+  const setDevShadows = (v: number) => setDev({ shadows: v });
+  const setDevRotation = (v: number) => setDev({ rotation: v });
+  const setDevCurve = (v: string) => setDev({ curve: v });
 
   const MAX_PREVIEW_SIDE = 1600;
   const MAX_CANVAS_SIDE = 4096;

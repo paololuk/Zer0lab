@@ -41,6 +41,7 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
 - `src/effects/` — un file per motore; registrazione in `effects/registry.ts`,
   tipi in `effects/types.ts`.
 - `src/presets.ts` — preset di fabbrica, validati da `src/presets.test.ts`.
+- `src/editorState.ts` — stato unico modificabile (`stack` + `dev`) con reducer.
 - `src/engine.ts` — rendering dello stack e `GPU_EFFECTS` / `GPU_WORTH_IT`.
 - `src/render/shaders.ts`, `src/render/ShaderSurface.ts` — shader GPU.
 - `src/lib/scratch.ts` — pool di canvas riusabili; indici riservati (0 layer,
