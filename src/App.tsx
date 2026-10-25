@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState, useMemo, useReducer } from 'react';
-import { Sliders, RefreshCw, Download, Image as ImageIcon, Sparkles, Plus, Trash2, ArrowUp, ArrowDown, Eye, EyeOff, Layers, Bookmark, Check, HelpCircle, X, Shuffle, ZoomIn, ZoomOut, Maximize2, Video, FlaskConical, Undo2, Redo2, FilePlus } from 'lucide-react';
+import { Sliders, RefreshCw, Download, Image as ImageIcon, Sparkles, Plus, Trash2, ArrowUp, ArrowDown, Eye, EyeOff, Layers, Bookmark, Check, HelpCircle, X, Shuffle, ZoomIn, ZoomOut, Maximize2, Video, FlaskConical, Undo2, Redo2, FolderOpen, Upload } from 'lucide-react';
 import { effectsRegistry } from './effects/registry';
 import { VideoDatamosh } from './components/VideoDatamosh';
 import { embedSecret, extractSecret, SecretPayload } from './lib/steganography';
@@ -178,6 +178,7 @@ export default function App() {
   const [vaultIntegrityStatus, setVaultIntegrityStatus] = useState<{ checked: boolean; valid: boolean; hash?: string } | null>(null);
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
   const [isFixOpen, setIsFixOpen] = useState<boolean>(false);
+  const [isProjectOpen, setIsProjectOpen] = useState<boolean>(false);
   const [exportFileName, setExportFileName] = useState<string>('zer0lab_master');
   const [exportFormat, setExportFormat] = useState<string>('image/jpeg');
   const [exportQuality, setExportQuality] = useState<number>(92);
@@ -219,6 +220,7 @@ export default function App() {
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const projectFileRef = useRef<HTMLInputElement | null>(null);
   const maskOverlayRef = useRef<HTMLCanvasElement | null>(null);
   const maskDragging = useRef(false);
   const [maskDrag, setMaskDrag] = useState<boolean>(false);
@@ -567,6 +569,74 @@ export default function App() {
     setZoomLevel(100);
     setImageSource('/default_cat.jpg');
     setSaveStatus('saved');
+    setIsProjectOpen(false);
+  };
+
+  const handleExportProject = async () => {
+    try {
+      let blob = imageBlobRef.current?.src === imageSrc ? imageBlobRef.current.blob : null;
+      if (!blob && imageSrc) {
+        const res = await fetch(imageSrc);
+        blob = await res.blob();
+      }
+      if (!blob) throw new Error('immagine non disponibile');
+
+      const source = blob;
+      const image = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(source);
+      });
+
+      const payload = { schema: 1, savedAt: Date.now(), editor, image };
+      const file = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      const url = URL.createObjectURL(file);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `zer0lab_progetto_${new Date().toISOString().slice(0, 10)}.z0lab`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      setVaultNotice({ type: 'success', message: t('msg.projectExported') });
+    } catch (e) {
+      console.error('[zer0lab] export progetto fallito:', e);
+      setVaultNotice({ type: 'error', message: t('msg.projectExportFailed') });
+    }
+  };
+
+  const handleImportProject = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (data?.schema !== 1 || typeof data.image !== 'string' || !data.editor) {
+        throw new Error('formato non valido');
+      }
+      const res = await fetch(data.image);
+      const blob = await res.blob();
+      const restored: EditorState = {
+        stack: Array.isArray(data.editor.stack)
+          ? data.editor.stack.filter((it: any) => it && effectsRegistry[it.effectId])
+          : [],
+        dev: { ...DEFAULT_DEV, ...(data.editor.dev ?? {}) },
+      };
+      const url = URL.createObjectURL(blob);
+      setImageSource(url);
+      dispatch({ type: 'reset', state: restored });
+      imageBlobRef.current = { src: url, blob };
+      await saveProjectImage(blob);
+      await saveEditorState(restored);
+      setSelectedInstanceId(restored.stack[0]?.instanceId ?? '');
+      setPanOffset({ x: 0, y: 0 });
+      setZoomLevel(100);
+      setSaveStatus('saved');
+      setIsProjectOpen(false);
+      setVaultNotice({ type: 'success', message: t('msg.projectImported') });
+    } catch (err) {
+      console.error('[zer0lab] import progetto fallito:', err);
+      setVaultNotice({ type: 'error', message: t('msg.projectImportFailed') });
+    }
   };
 
   const selectedItem = stack.find(s => s.instanceId === selectedInstanceId);
@@ -648,8 +718,8 @@ export default function App() {
             <button onClick={() => setShowVideoDatamosh(true)} className={headerBtn} title={t('ui.header.video.title')}><Video size={13} /> Video</button>
             <button onClick={() => setIsHelpOpen(true)} className={headerBtn} title={t('ui.header.help.title')}><HelpCircle size={13} /> {t('ui.header.help')}</button>
             <button onClick={() => fileInputRef.current?.click()} className={headerBtn} title={t('ui.header.load.title')}><ImageIcon size={13} /> {t('ui.header.load')}</button>
-            <button onClick={handleNewProject} className={headerBtn} title={t('ui.header.new.title')}>
-              {!newArmed && <FilePlus size={13} />} {newArmed ? t('ui.header.new.confirm') : t('ui.header.new')}
+            <button onClick={() => setIsProjectOpen(true)} className={headerBtn} title={t('ui.header.project.title')}>
+              <FolderOpen size={13} /> {t('ui.header.project')}
             </button>
             <input type="file" ref={fileInputRef} onChange={handleFileUpload} accept="image/*" className="hidden" />
           </div>
@@ -1400,6 +1470,57 @@ export default function App() {
                 className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold rounded text-xs transition"
               >
                 {t('help.close')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isProjectOpen && (
+        <div className="fixed inset-0 bg-stone-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="rounded-xl max-w-md w-full p-6 flex flex-col gap-4 shadow-2xl border bg-stone-900 border-stone-800">
+            <div className="flex items-center justify-between border-b border-stone-800 pb-3">
+              <h3 className="font-bold text-stone-100 flex items-center gap-2">
+                <FolderOpen className="text-amber-500" size={18} /> {t('project.title')}
+              </h3>
+              <button onClick={() => setIsProjectOpen(false)} className="p-1 hover:bg-stone-800 text-stone-400 rounded">
+                <X size={18} />
+              </button>
+            </div>
+
+            <p className="text-xs text-stone-400 leading-relaxed">{t('project.autosave')}</p>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={handleExportProject}
+                className="py-2 bg-stone-800 hover:bg-stone-700 border border-stone-700 rounded text-xs font-bold text-stone-200 flex items-center justify-center gap-1.5"
+              >
+                <Download size={14} /> {t('project.export')}
+              </button>
+              <button
+                onClick={() => projectFileRef.current?.click()}
+                className="py-2 bg-stone-800 hover:bg-stone-700 border border-stone-700 rounded text-xs font-bold text-stone-200 flex items-center justify-center gap-1.5"
+              >
+                <Upload size={14} /> {t('project.import')}
+              </button>
+            </div>
+            <input ref={projectFileRef} type="file" accept=".z0lab,application/json" onChange={handleImportProject} className="hidden" />
+
+            <div className="pt-2 border-t border-stone-800">
+              <button
+                onClick={handleNewProject}
+                className="w-full py-2 bg-stone-950 hover:bg-stone-800 border border-stone-800 rounded text-xs font-bold text-stone-400 transition"
+              >
+                {newArmed ? t('project.newConfirm') : t('project.new')}
+              </button>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                onClick={() => setIsProjectOpen(false)}
+                className="px-4 py-2 bg-stone-800 hover:bg-stone-700 text-stone-300 rounded text-xs transition"
+              >
+                {t('project.close')}
               </button>
             </div>
           </div>
