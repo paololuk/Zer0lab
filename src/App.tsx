@@ -1,12 +1,13 @@
 import React, { useRef, useEffect, useState, useMemo, useReducer } from 'react';
-import { Sliders, RefreshCw, Download, Image as ImageIcon, Sparkles, Plus, Trash2, ArrowUp, ArrowDown, Eye, EyeOff, Layers, Bookmark, Check, HelpCircle, X, Shuffle, ZoomIn, ZoomOut, Maximize2, Video, FlaskConical, Undo2, Redo2 } from 'lucide-react';
+import { Sliders, RefreshCw, Download, Image as ImageIcon, Sparkles, Plus, Trash2, ArrowUp, ArrowDown, Eye, EyeOff, Layers, Bookmark, Check, HelpCircle, X, Shuffle, ZoomIn, ZoomOut, Maximize2, Video, FlaskConical, Undo2, Redo2, FilePlus } from 'lucide-react';
 import { effectsRegistry } from './effects/registry';
 import { VideoDatamosh } from './components/VideoDatamosh';
 import { embedSecret, extractSecret, SecretPayload } from './lib/steganography';
-import { renderStack, computeHistogram, type DevState } from './engine';
+import { renderStack, computeHistogram, DEFAULT_DEV, type DevState } from './engine';
 import { t, useLang, setLang } from './i18n';
 import { DEFAULT_PRESETS, type StackPreset } from './presets';
-import { historyReducer, initialHistoryState, createEmptyEditorState, type StackItem } from './editorState';
+import { historyReducer, initialHistoryState, createEmptyEditorState, type StackItem, type EditorState } from './editorState';
+import { loadProject, saveEditorState, saveProjectImage, clearProject } from './projectStore';
 
 const BLEND_MODES = [
   { label: 'Normal', value: 'normal' },
@@ -115,12 +116,26 @@ export default function App() {
   const lang = useLang();
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
-  const [imageSrc, setImageSrc] = useState<string>('/default_cat.jpg');
+  const [imageSrc, setImageSrc] = useState<string>('');
   const [originalImage, setOriginalImage] = useState<HTMLImageElement | null>(null);
+  const [hydrated, setHydrated] = useState<boolean>(false);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [newArmed, setNewArmed] = useState<boolean>(false);
   
   const [history, dispatch] = useReducer(historyReducer, initialHistoryState);
   const editor = history.present;
   const { stack, dev } = editor;
+  const editorRef = useRef<EditorState>(editor);
+  const imageBlobRef = useRef<{ src: string; blob: Blob } | null>(null);
+
+  useEffect(() => { editorRef.current = editor; }, [editor]);
+
+  const setImageSource = (url: string) => {
+    setImageSrc(prev => {
+      if (prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+      return url;
+    });
+  };
   const canUndo = history.past.length > 0;
   const canRedo = history.future.length > 0;
   const undo = () => dispatch({ type: 'undo' });
@@ -222,13 +237,86 @@ export default function App() {
 
   // Load image
   useEffect(() => {
+    if (!imageSrc) return;
     const img = new window.Image();
     img.crossOrigin = 'anonymous';
     img.src = imageSrc;
-    img.onload = () => {
-      setOriginalImage(img);
+    img.onload = () => setOriginalImage(img);
+    img.onerror = () => {
+      if (imageSrc !== '/default_cat.jpg') setImageSource('/default_cat.jpg');
     };
   }, [imageSrc]);
+
+  // Restore project (IndexedDB)
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const saved = await loadProject();
+        if (cancelled) return;
+        if (saved) {
+          const restored: EditorState = {
+            stack: Array.isArray(saved.editor?.stack)
+              ? saved.editor.stack.filter((it) => it && effectsRegistry[it.effectId])
+              : [],
+            dev: { ...DEFAULT_DEV, ...(saved.editor?.dev ?? {}) },
+          };
+          const url = URL.createObjectURL(saved.image);
+          setImageSrc(url);
+          dispatch({ type: 'reset', state: restored });
+          setSaveStatus('saved');
+        } else {
+          setImageSrc('/default_cat.jpg');
+        }
+      } catch (e) {
+        console.error('[zer0lab] ripristino progetto fallito:', e);
+        if (!cancelled) setImageSrc('/default_cat.jpg');
+      } finally {
+        if (!cancelled) setHydrated(true);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  // Autosave editor
+  useEffect(() => {
+    if (!hydrated) return;
+    const timer = setTimeout(() => {
+      setSaveStatus('saving');
+      saveEditorState(editor)
+        .then(() => setSaveStatus('saved'))
+        .catch((e) => {
+          console.error('[zer0lab] autosave stato fallito:', e);
+          setSaveStatus('error');
+        });
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [editor, hydrated]);
+
+  // Autosave image (solo quando cambia la sorgente)
+  useEffect(() => {
+    if (!hydrated || !imageSrc) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        let entry = imageBlobRef.current;
+        if (!entry || entry.src !== imageSrc) {
+          const res = await fetch(imageSrc);
+          const blob = await res.blob();
+          entry = { src: imageSrc, blob };
+          imageBlobRef.current = entry;
+        }
+        if (cancelled) return;
+        await saveProjectImage(entry.blob);
+        await saveEditorState(editorRef.current);
+        if (!cancelled) setSaveStatus('saved');
+      } catch (e) {
+        console.error('[zer0lab] autosave immagine fallito:', e);
+        if (!cancelled) setSaveStatus('error');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [imageSrc, hydrated]);
 
   // Render pipeline
   useEffect(() => {
@@ -254,7 +342,7 @@ export default function App() {
     const file = e.target.files?.[0];
     if (!file) return;
     const url = URL.createObjectURL(file);
-    setImageSrc(url);
+    setImageSource(url);
     setPanOffset({ x: 0, y: 0 });
     setZoomLevel(100);
   };
@@ -454,14 +542,31 @@ export default function App() {
     }
 
     const url = URL.createObjectURL(blob);
-    setImageSrc(prev => {
-      if (prev.startsWith('blob:')) URL.revokeObjectURL(prev);
-      return url;
-    });
+    setImageSource(url);
     resetEditor();
     setSelectedInstanceId('');
     setIsFixOpen(false);
     setVaultNotice({ type: 'success', message: t('msg.fixed') });
+  };
+
+  const handleNewProject = async () => {
+    if (!newArmed) {
+      setNewArmed(true);
+      setTimeout(() => setNewArmed(false), 3000);
+      return;
+    }
+    setNewArmed(false);
+    try {
+      await clearProject();
+    } catch (e) {
+      console.error('[zer0lab] pulizia progetto fallita:', e);
+    }
+    resetEditor();
+    setSelectedInstanceId('');
+    setPanOffset({ x: 0, y: 0 });
+    setZoomLevel(100);
+    setImageSource('/default_cat.jpg');
+    setSaveStatus('saved');
   };
 
   const selectedItem = stack.find(s => s.instanceId === selectedInstanceId);
@@ -534,12 +639,18 @@ export default function App() {
               <span className="w-3 h-3 rounded-full animate-pulse shrink-0 bg-amber-500"></span>
               <h1 className="font-bold text-sm tracking-wider truncate">ZER0LAB <span className="text-xs font-normal text-amber-500">v1.1.5 DEVELOP</span></h1>
             </div>
+            <span className={`text-[10px] font-mono shrink-0 ${saveStatus === 'error' ? 'text-red-400' : saveStatus === 'saving' ? 'text-amber-400' : 'text-stone-500'}`}>
+              {saveStatus === 'saving' ? t('ui.save.saving') : saveStatus === 'error' ? t('ui.save.error') : saveStatus === 'saved' ? t('ui.save.saved') : ''}
+            </span>
           </div>
-          <div className="grid grid-cols-4 gap-1.5">
+          <div className="grid grid-cols-5 gap-1.5">
             <button onClick={() => setIsVaultOpen(true)} className={headerBtn} title={t('ui.header.vault.title')}>🕵️ Vault</button>
             <button onClick={() => setShowVideoDatamosh(true)} className={headerBtn} title={t('ui.header.video.title')}><Video size={13} /> Video</button>
             <button onClick={() => setIsHelpOpen(true)} className={headerBtn} title={t('ui.header.help.title')}><HelpCircle size={13} /> {t('ui.header.help')}</button>
             <button onClick={() => fileInputRef.current?.click()} className={headerBtn} title={t('ui.header.load.title')}><ImageIcon size={13} /> {t('ui.header.load')}</button>
+            <button onClick={handleNewProject} className={headerBtn} title={t('ui.header.new.title')}>
+              {!newArmed && <FilePlus size={13} />} {newArmed ? t('ui.header.new.confirm') : t('ui.header.new')}
+            </button>
             <input type="file" ref={fileInputRef} onChange={handleFileUpload} accept="image/*" className="hidden" />
           </div>
         </div>

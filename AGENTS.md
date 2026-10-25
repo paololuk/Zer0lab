@@ -43,6 +43,8 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
 - `src/presets.ts` — preset di fabbrica, validati da `src/presets.test.ts`.
 - `src/editorState.ts` — stato unico modificabile (`stack` + `dev`), reducer e
   storia undo/redo (`past` / `present` / `future`, merge 600 ms per gli slider).
+- `src/projectStore.ts` — autosave progetto in IndexedDB (stato + immagine),
+  ripristino al reload; `Nuovo` azzera anche il salvataggio.
 - `src/engine.ts` — rendering dello stack e `GPU_EFFECTS` / `GPU_WORTH_IT`.
 - `src/render/shaders.ts`, `src/render/ShaderSurface.ts` — shader GPU.
 - `src/lib/scratch.ts` — pool di canvas riusabili; indici riservati (0 layer,
@@ -90,11 +92,14 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
   irreversibile (in-session: per conservarlo va esportato).
 - Undo/redo: snapshot dello stato unico; Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z / Ctrl+Y.
   Il fissaggio azzera la storia (confine voluto).
+- Progetto: autosave in IndexedDB (immagine + stato), ripristino al reload;
+  indicatore "Salvato" nell'header. `Nuovo` richiede doppio click e azzera
+  anche il salvataggio automatico.
 - `ShaderSurface` supporta uno snapshot per passata (`auxFromPass` → `u_aux`),
   usato dal bokeh di `blur_optical`. I parametri `string` sono trattati come
   colori hex (`vec3`).
 - Debiti chiusi: orfani rimossi, id/categorie allineati, s-curve corretta.
-- Debiti aperti: nessun salvataggio progetto; test E2E/GPU ancora manuali.
+- Debiti aperti: export/import file `.z0lab`; test E2E/GPU ancora manuali.
 - Preset di fabbrica riparati e coperti da `src/presets.test.ts`; CI GitHub
   Actions (`.github/workflows/ci.yml`) esegue check + test + build.
 - Decisione video **chiusa** (20/10/2026): niente effetti video di nuovo tipo nel
