@@ -131,6 +131,15 @@ const CASES: { name: string; stack: LayerSpec[] }[] = [
   { name: 'dodge_burn (ellisse invertita -1.5)', stack: [
     { effectId: 'dodge_burn', enabled: true, blendMode: 'normal', opacity: 1, params: { stops: -1.5, shape: 'ellipse', invert: true, centerX: 55, centerY: 50, radiusX: 30, radiusY: 30, angle: 0, feather: 40 } },
   ] },
+  { name: 'development nominale (8s/20C/50)', stack: [
+    { effectId: 'development', enabled: true, blendMode: 'normal', opacity: 1, params: { time: 8, temperature: 20, agitation: 50 } },
+  ] },
+  { name: 'development sovra (20s/22C/80)', stack: [
+    { effectId: 'development', enabled: true, blendMode: 'normal', opacity: 1, params: { time: 20, temperature: 22, agitation: 80 } },
+  ] },
+  { name: 'development sotto (2s/18C/20)', stack: [
+    { effectId: 'development', enabled: true, blendMode: 'normal', opacity: 1, params: { time: 2, temperature: 18, agitation: 20 } },
+  ] },
 ];
 
 async function timeBest(backend: 'canvas' | 'gpu', source: HTMLImageElement, stack: LayerSpec[], reps: number): Promise<{ ms: number; stats: RenderStats }> {

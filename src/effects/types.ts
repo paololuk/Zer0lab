@@ -17,6 +17,7 @@ export type EffectId =
   | 'halation'
   | 'film_stock'
   | 'dodge_burn'
+  | 'development'
   | 'codetail';
 
 export interface EffectParameter {

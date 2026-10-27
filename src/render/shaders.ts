@@ -663,6 +663,33 @@ void main() {
 }`],
   },
 
+  // Sviluppo a tempo: densità, contrasto e grana in base a tempo/temperatura/agitazione.
+  development: {
+    id: 'development',
+    passes: [/* glsl */ `
+float devHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() {
+  vec3 c = texture(u_img, vUv).rgb;
+  float t = clamp(u_time, 0.0, 30.0);
+  float temp = clamp(u_temperature, 15.0, 25.0);
+  float agit = clamp(u_agitation / 100.0, 0.0, 1.0);
+  float d = (t / 8.0) * pow(2.0, (temp - 20.0) / 10.0) * (0.6 + 0.8 * agit);
+  float k = clamp(d - 1.0, -0.75, 1.5);
+  float contrast = 1.0 + 0.35 * k;
+  float gamma = 1.0 + 0.25 * k;
+  c = clamp((c - 0.5) * contrast + 0.5, 0.0, 1.0);
+  c = pow(c, vec3(gamma));
+  if (k > 0.0) {
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    float w = 0.4 + 0.6 * (1.0 - abs(2.0 * l - 1.0));
+    vec2 gp = floor(vec2(vUv.x * resolution.x, (1.0 - vUv.y) * resolution.y));
+    float n = (devHash(gp) - 0.5) * 0.07 * k * w;
+    c = clamp(c + vec3(n), 0.0, 1.0);
+  }
+  fragColor = vec4(c, 1.0);
+}`],
+  },
+
   // Film Stock: colore + grana + halation (4 passate), generato dai profili.
   film_stock: buildFilmStock(),
 };
