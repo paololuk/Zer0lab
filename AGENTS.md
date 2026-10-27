@@ -86,8 +86,9 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
 - Camera oscura: 5 effetti con flag `darkroom` (`film_stock`, `dodge_burn`,
   `halation`, `zone_grain`, `bleach_bypass`), sempre disponibili ed evidenziati
   con pallino/emoji rossa.
-- `dodge_burn`: maschera ellittica (stop 1/3, centro, raggi, rotazione,
-  sfumatura), drag sul canvas e rotella; Canvas2D + GPU.
+- `dodge_burn`: maschera ellittica o lineare (gradiente), con inversione;
+  stop 1/3, centro, raggi/larghezza, rotazione, sfumatura; drag sul canvas e
+  rotella. Canvas2D + GPU.
 - Fissaggio: cuoce stack + adjustments a piena risoluzione, svuota lo stack;
   irreversibile (in-session: per conservarlo va esportato).
 - Undo/redo: snapshot dello stato unico; Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z / Ctrl+Y.

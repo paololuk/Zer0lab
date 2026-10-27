@@ -123,7 +123,13 @@ const CASES: { name: string; stack: LayerSpec[] }[] = [
     { effectId: 'blur_optical', enabled: true, blendMode: 'normal', opacity: 1, params: { blurRadius: 0, motionDistance: 0, motionAngle: 0, bokehAmount: 8, bokehThreshold: 190, grainIntensity: 0 } },
   ] },
   { name: 'dodge_burn (ellisse +1.5 stop)', stack: [
-    { effectId: 'dodge_burn', enabled: true, blendMode: 'normal', opacity: 1, params: { stops: 1.5, centerX: 40, centerY: 45, radiusX: 35, radiusY: 25, angle: 20, feather: 60 } },
+    { effectId: 'dodge_burn', enabled: true, blendMode: 'normal', opacity: 1, params: { stops: 1.5, shape: 'ellipse', invert: false, centerX: 40, centerY: 45, radiusX: 35, radiusY: 25, angle: 20, feather: 60 } },
+  ] },
+  { name: 'dodge_burn (lineare +1.5 stop)', stack: [
+    { effectId: 'dodge_burn', enabled: true, blendMode: 'normal', opacity: 1, params: { stops: 1.5, shape: 'linear', invert: false, centerX: 50, centerY: 50, radiusX: 40, radiusY: 30, angle: 90, feather: 50 } },
+  ] },
+  { name: 'dodge_burn (ellisse invertita -1.5)', stack: [
+    { effectId: 'dodge_burn', enabled: true, blendMode: 'normal', opacity: 1, params: { stops: -1.5, shape: 'ellipse', invert: true, centerX: 55, centerY: 50, radiusX: 30, radiusY: 30, angle: 0, feather: 40 } },
   ] },
 ];
 

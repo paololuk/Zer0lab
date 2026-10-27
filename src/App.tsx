@@ -676,21 +676,43 @@ export default function App() {
     const rx = Math.max(1, (n(p.radiusX, 30) / 100) * w);
     const ry = Math.max(1, (n(p.radiusY, 30) / 100) * h);
     const a = (n(p.angle, 0) * Math.PI) / 180;
+    const shape = p.shape === 'linear' ? 'linear' : 'ellipse';
 
     g.save();
     g.translate(cx, cy);
     g.rotate(a);
     g.strokeStyle = 'rgba(245,158,11,0.95)';
     g.lineWidth = 1.5;
-    g.setLineDash([6, 4]);
-    g.beginPath();
-    g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-    g.stroke();
-    g.setLineDash([]);
-    g.beginPath();
-    g.moveTo(-5, 0); g.lineTo(5, 0);
-    g.moveTo(0, -5); g.lineTo(0, 5);
-    g.stroke();
+
+    if (shape === 'ellipse') {
+      g.setLineDash([6, 4]);
+      g.beginPath();
+      g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      g.stroke();
+      g.setLineDash([]);
+      g.beginPath();
+      g.moveTo(-5, 0); g.lineTo(5, 0);
+      g.moveTo(0, -5); g.lineTo(0, 5);
+      g.stroke();
+    } else {
+      const L = Math.hypot(w, h);
+      const half = Math.max(1, rx * Math.max(0.001, n(p.feather, 50) / 100));
+      g.beginPath();
+      g.moveTo(-L, 0); g.lineTo(L, 0);
+      g.stroke();
+      g.setLineDash([6, 4]);
+      g.beginPath();
+      g.moveTo(-L, -half); g.lineTo(L, -half);
+      g.moveTo(-L, half); g.lineTo(L, half);
+      g.stroke();
+      g.setLineDash([]);
+      g.beginPath();
+      g.moveTo(-8, 0); g.lineTo(8, 0);
+      g.moveTo(8, 0); g.lineTo(3, -4);
+      g.moveTo(8, 0); g.lineTo(3, 4);
+      g.stroke();
+    }
+
     g.restore();
   }, [selectedItem, selectedEffectDef, imageSrc]);
 
@@ -1200,8 +1222,12 @@ export default function App() {
             const both = !e.shiftKey && !e.altKey;
             const clamp = (v: number) => Math.max(2, Math.min(100, v));
             const patch: Record<string, number> = {};
-            if (both || e.shiftKey) patch.radiusX = clamp(n(p.radiusX, 30) + step);
-            if (both || e.altKey) patch.radiusY = clamp(n(p.radiusY, 30) + step);
+            if (p.shape === 'linear') {
+              patch.radiusX = clamp(n(p.radiusX, 30) + step);
+            } else {
+              if (both || e.shiftKey) patch.radiusX = clamp(n(p.radiusX, 30) + step);
+              if (both || e.altKey) patch.radiusY = clamp(n(p.radiusY, 30) + step);
+            }
             updateSelectedParams(patch, `mask:${selectedInstanceId}`);
           }}
         >

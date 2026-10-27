@@ -636,18 +636,27 @@ void main() {
   float sa = sin(a);
 
   vec2 d = vec2(x - cx, y - cy);
-  vec2 r = vec2(d.x * ca + d.y * sa, -d.x * sa + d.y * ca);
-  float dist = sqrt((r.x / rx) * (r.x / rx) + (r.y / ry) * (r.y / ry));
-
   float feather = clamp(u_feather / 100.0, 0.0, 1.0);
-  float inner = 1.0 - feather;
   float w = 0.0;
-  if (dist <= inner) {
-    w = 1.0;
-  } else if (dist < 1.0) {
-    float t = (1.0 - dist) / max(feather, 1e-4);
-    w = t * t * (3.0 - 2.0 * t);
+
+  if (u_shape == 0) {
+    vec2 r = vec2(d.x * ca + d.y * sa, -d.x * sa + d.y * ca);
+    float dist = sqrt((r.x / rx) * (r.x / rx) + (r.y / ry) * (r.y / ry));
+    float inner = 1.0 - feather;
+    if (dist <= inner) {
+      w = 1.0;
+    } else if (dist < 1.0) {
+      float t = (1.0 - dist) / max(feather, 1e-4);
+      w = t * t * (3.0 - 2.0 * t);
+    }
+  } else {
+    float proj = d.x * ca + d.y * sa;
+    float half = max(0.5, rx * max(0.001, feather));
+    float t = clamp((proj + half) / (2.0 * half), 0.0, 1.0);
+    w = 1.0 - t * t * (3.0 - 2.0 * t);
   }
+
+  if (u_invert > 0.5) w = 1.0 - w;
 
   float gain = pow(2.0, s * w);
   fragColor = vec4(clamp(c * gain, 0.0, 1.0), 1.0);
