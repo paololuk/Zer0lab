@@ -140,6 +140,15 @@ const CASES: { name: string; stack: LayerSpec[] }[] = [
   { name: 'development sotto (2s/18C/20)', stack: [
     { effectId: 'development', enabled: true, blendMode: 'normal', opacity: 1, params: { time: 2, temperature: 18, agitation: 20 } },
   ] },
+  { name: 'print neutra (grado 2.5)', stack: [
+    { effectId: 'print', enabled: true, blendMode: 'normal', opacity: 1, params: { grade: 2.5, exposure: 0, falloff: 0, softness: 0, paper: 'neutral' } },
+  ] },
+  { name: 'print grado 5 +1 stop', stack: [
+    { effectId: 'print', enabled: true, blendMode: 'normal', opacity: 1, params: { grade: 5, exposure: 1, falloff: 30, softness: 0, paper: 'warm' } },
+  ] },
+  { name: 'print morbidezza 4px', stack: [
+    { effectId: 'print', enabled: true, blendMode: 'normal', opacity: 1, params: { grade: 2.5, exposure: 0, falloff: 20, softness: 4, paper: 'neutral' } },
+  ] },
 ];
 
 async function timeBest(backend: 'canvas' | 'gpu', source: HTMLImageElement, stack: LayerSpec[], reps: number): Promise<{ ms: number; stats: RenderStats }> {

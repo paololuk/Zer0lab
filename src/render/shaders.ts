@@ -690,6 +690,72 @@ void main() {
 }`],
   },
 
+  // Stampa / ingranditore: morbidezza lente H/V, poi grado, esposizione, carta e caduta.
+  print: {
+    id: 'print',
+    passes: [
+      /* glsl */ `
+void main() {
+  vec3 c0 = texture(u_img, vUv).rgb;
+  if (u_softness <= 0.0) { fragColor = vec4(c0, 1.0); return; }
+  float sigma = max(u_softness * 0.5, 0.5);
+  float rr = min(ceil(sigma * 3.0), 24.0);
+  float x = vUv.x * resolution.x;
+  float y = (1.0 - vUv.y) * resolution.y;
+  vec3 sum = vec3(0.0); float wsum = 0.0;
+  for (int d = -24; d <= 24; d++) {
+    if (abs(float(d)) > rr) continue;
+    float w = exp(-float(d * d) / (2.0 * sigma * sigma));
+    float px = clamp(x + float(d), 0.5, resolution.x - 0.5);
+    sum += texture(u_img, vec2(px / resolution.x, 1.0 - y / resolution.y)).rgb * w;
+    wsum += w;
+  }
+  fragColor = vec4(sum / max(wsum, 1e-4), 1.0);
+}`,
+      /* glsl */ `
+void main() {
+  vec3 c0 = texture(u_img, vUv).rgb;
+  if (u_softness <= 0.0) { fragColor = vec4(c0, 1.0); return; }
+  float sigma = max(u_softness * 0.5, 0.5);
+  float rr = min(ceil(sigma * 3.0), 24.0);
+  float x = vUv.x * resolution.x;
+  float y = (1.0 - vUv.y) * resolution.y;
+  vec3 sum = vec3(0.0); float wsum = 0.0;
+  for (int d = -24; d <= 24; d++) {
+    if (abs(float(d)) > rr) continue;
+    float w = exp(-float(d * d) / (2.0 * sigma * sigma));
+    float py = clamp(y + float(d), 0.5, resolution.y - 0.5);
+    sum += texture(u_img, vec2(x / resolution.x, 1.0 - py / resolution.y)).rgb * w;
+    wsum += w;
+  }
+  fragColor = vec4(sum / max(wsum, 1e-4), 1.0);
+}`,
+      /* glsl */ `
+void main() {
+  vec3 c = texture(u_img, vUv).rgb;
+  float grade = clamp(u_grade, 0.0, 5.0);
+  float contrast = 1.0 + (grade - 2.5) * 0.18;
+  float gain = pow(2.0, clamp(u_exposure, -3.0, 3.0));
+
+  c = clamp(c * gain, 0.0, 1.0);
+  c = clamp((c - 0.5) * contrast + 0.5, 0.0, 1.0);
+
+  if (u_paper == 1) {
+    c.r = min(1.0, c.r * 1.04);
+    c.b *= 0.96;
+  } else if (u_paper == 2) {
+    c.b = min(1.0, c.b * 1.04);
+    c.r *= 0.96;
+  }
+
+  float d = length(vUv - 0.5) / 0.70710678;
+  c *= 1.0 - clamp(u_falloff / 100.0, 0.0, 1.0) * d * d;
+
+  fragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+}`,
+    ],
+  },
+
   // Film Stock: colore + grana + halation (4 passate), generato dai profili.
   film_stock: buildFilmStock(),
 };

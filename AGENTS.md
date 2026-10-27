@@ -81,16 +81,18 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
 
 - Versione: **1.1.5**. Ultimo lavoro: camera oscura (commit `ac019bf`) —
   Dodge & Burn, evidenziazione strumenti e Fissaggio.
-- 19 effetti nel registry; **15 su GPU**, 4 solo Canvas2D: `ascii`, `glitch`,
+- 20 effetti nel registry; **16 su GPU**, 4 solo Canvas2D: `ascii`, `glitch`,
   `dither`, `pixel_sort`.
-- Camera oscura: 6 effetti con flag `darkroom` (`film_stock`, `development`,
-  `dodge_burn`, `halation`, `zone_grain`, `bleach_bypass`), sempre disponibili
-  ed evidenziati con pallino/emoji rossa.
+- Camera oscura: 7 effetti con flag `darkroom` (`film_stock`, `development`,
+  `dodge_burn`, `halation`, `zone_grain`, `bleach_bypass`, `print`), sempre
+  disponibili ed evidenziati con pallino/emoji rossa.
 - `dodge_burn`: maschera ellittica o lineare (gradiente), con inversione;
   stop 1/3, centro, raggi/larghezza, rotazione, sfumatura; drag sul canvas e
   rotella. Canvas2D + GPU.
 - `development`: tempo/temperatura/agitazione → densità, contrasto e grana;
   nominale 8 s · 20 °C · 50%, con hint over/under. Canvas2D + GPU.
+- `print`: stampa ottica con grado carta, esposizione (1/3 stop), caduta di
+  luce, morbidezza lente e carta (neutra/calda/fredda). Canvas2D + GPU.
 - Fissaggio: cuoce stack + adjustments a piena risoluzione, svuota lo stack;
   irreversibile (in-session: per conservarlo va esportato).
 - Undo/redo: snapshot dello stato unico; Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z / Ctrl+Y.

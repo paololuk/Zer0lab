@@ -18,6 +18,7 @@ export type EffectId =
   | 'film_stock'
   | 'dodge_burn'
   | 'development'
+  | 'print'
   | 'codetail';
 
 export interface EffectParameter {

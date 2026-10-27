@@ -17,6 +17,7 @@ import { zoneGrainEffect } from './zone_grain';
 import { filmStockEffect } from './film_stock';
 import { dodgeBurnEffect } from './dodge_burn';
 import { developmentEffect } from './development';
+import { printEffect } from './print';
 import { bleachBypassEffect } from './bleach_bypass';
 
 export const effectsRegistry: Record<string, EffectDefinition> = {
@@ -38,5 +39,6 @@ export const effectsRegistry: Record<string, EffectDefinition> = {
   zone_grain: zoneGrainEffect,
   film_stock: filmStockEffect,
   dodge_burn: dodgeBurnEffect,
-  development: developmentEffect
+  development: developmentEffect,
+  print: printEffect
 };
