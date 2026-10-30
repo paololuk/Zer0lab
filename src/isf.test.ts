@@ -24,7 +24,9 @@ describe('buildIsfEffect', () => {
     expect(meta.INPUTS[0]).toEqual({ NAME: 'inputImage', TYPE: 'image' });
     expect(meta.INPUTS.some((i: any) => i.NAME === 'colorMode' && i.TYPE === 'long')).toBe(true);
     expect(meta.INPUTS.some((i: any) => i.NAME === 'customColor1' && i.TYPE === 'color')).toBe(true);
-    expect(meta.INPUTS.some((i: any) => i.NAME === 'mix' && i.TYPE === 'float')).toBe(true);
+    expect(meta.INPUTS.some((i: any) => i.NAME === 'mixValue' && i.TYPE === 'float')).toBe(true);
+    expect(isf!).toContain('mixValue');
+    expect(isf!).toContain('mix(');
   });
 
   it('mappa i boolean come bool e riscrive il confronto', () => {
