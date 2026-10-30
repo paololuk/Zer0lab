@@ -51,6 +51,7 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
   storia undo/redo (`past` / `present` / `future`, merge 600 ms per gli slider).
 - `src/projectStore.ts` — autosave progetto in IndexedDB (stato + immagine),
   ripristino al reload; `Nuovo` azzera anche il salvataggio.
+- `src/isf.ts` — export ISF v1 (solo effetti a passata singola).
 - `src/engine.ts` — rendering dello stack e `GPU_EFFECTS` / `GPU_WORTH_IT`.
 - `src/render/shaders.ts`, `src/render/ShaderSurface.ts` — shader GPU.
 - `src/lib/scratch.ts` — pool di canvas riusabili; indici riservati (0 layer,
@@ -100,6 +101,8 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
   nominale 8 s · 20 °C · 50%, con hint over/under. Canvas2D + GPU.
 - `print`: stampa ottica con grado carta, esposizione (1/3 stop), caduta di
   luce, morbidezza lente e carta (neutra/calda/fredda). Canvas2D + GPU.
+- **ISF v1**: il bottone ISF esporta un `.fs` per gli effetti a **passata
+  singola** (inputImage + float/bool/long/color). Multi-passata = ISF v2.
 - Fissaggio: cuoce stack + adjustments a piena risoluzione, svuota lo stack;
   irreversibile (in-session: per conservarlo va esportato).
 - Undo/redo: snapshot dello stato unico; Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z / Ctrl+Y.
@@ -111,7 +114,7 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
   usato dal bokeh di `blur_optical`. I parametri `string` sono trattati come
   colori hex (`vec3`).
 - Debiti chiusi: orfani rimossi, id/categorie allineati, s-curve corretta.
-- Debiti aperti: parità GPU ancora verificata a mano; E2E in CI.
+- Debiti aperti: parità GPU verificata a mano; ISF multi-passata (v2).
 - Preset di fabbrica riparati e coperti da `src/presets.test.ts`; CI GitHub
   Actions (`.github/workflows/ci.yml`) esegue check + test + build.
 - Decisione video **chiusa** (20/10/2026): niente effetti video di nuovo tipo nel
