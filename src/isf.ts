@@ -7,7 +7,7 @@ const isHex = (v: unknown): v is string => typeof v === 'string' && /^#([0-9a-f]
 // Nomi che in GLSL/ISF sono funzioni, keyword o uniform automatiche.
 const RESERVED = new Set([
   'mix', 'clamp', 'step', 'smoothstep', 'min', 'max', 'abs', 'sign', 'floor', 'ceil', 'fract',
-  'mod', 'pow', 'exp', 'log', 'exp2', 'log2', 'sqrt', 'inversesqrt', 'sin', 'cos', 'tan',
+  'half', 'fixed', 'double', 'mod', 'pow', 'exp', 'log', 'exp2', 'log2', 'sqrt', 'inversesqrt', 'sin', 'cos', 'tan',
   'asin', 'acos', 'atan', 'radians', 'degrees', 'length', 'distance', 'dot', 'cross',
   'normalize', 'reflect', 'refract', 'faceforward', 'texture', 'textureLod', 'textureGrad',
   'texelFetch', 'textureSize', 'any', 'all', 'not', 'lessThan', 'lessThanEqual',

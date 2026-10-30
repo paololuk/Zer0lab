@@ -651,8 +651,8 @@ void main() {
     }
   } else {
     float proj = d.x * ca + d.y * sa;
-    float half = max(0.5, rx * max(0.001, feather));
-    float t = clamp((proj + half) / (2.0 * half), 0.0, 1.0);
+    float halfWidth = max(0.5, rx * max(0.001, feather));
+    float t = clamp((proj + halfWidth) / (2.0 * halfWidth), 0.0, 1.0);
     w = 1.0 - t * t * (3.0 - 2.0 * t);
   }
 
