@@ -23,12 +23,18 @@ documenti, chat esportate, `zer0core` e il Vol.2 — non è il codice del Vol.1.
 pnpm install     # node_modules non è versionato
 pnpm dev         # dev server (http://localhost:5173)
 pnpm check       # tsc --noEmit
-pnpm test        # Vitest: preset + logica pura
+pnpm test        # Vitest: logica pura, preset, storia
+pnpm test:e2e    # Playwright: flussi utente su Chromium
 pnpm build       # build in dist/
 pnpm preview     # anteprima build
 ```
 
-I test automatici (Vitest) coprono la logica pura e la validità dei preset.
+I test automatici:
+- **Vitest** (`pnpm test`) per logica pura, preset e storia.
+- **Playwright** (`pnpm test:e2e`) per i flussi utente: boot, layer, undo/redo,
+  autosave + reload, export/import `.z0lab`, fissaggio, lingua. Config in
+  `playwright.config.ts` (avvia/riusa il dev server su `127.0.0.1:5173`).
+
 I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
 (serve WebGL):
 
@@ -51,6 +57,7 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
   1..8 effetti, 9 istogramma). Non trattenere le superfici tra frame.
 - `src/lib/steganography.ts` — Darkroom Vault (LSB, richiede export PNG).
 - `src/components/VideoDatamosh.tsx` — lab video.
+- `e2e/` + `playwright.config.ts` — test end-to-end Playwright.
 - `test_script.js` è un prototipo legacy, non fa parte della build.
 
 ## Convenzioni
@@ -104,7 +111,7 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
   usato dal bokeh di `blur_optical`. I parametri `string` sono trattati come
   colori hex (`vec3`).
 - Debiti chiusi: orfani rimossi, id/categorie allineati, s-curve corretta.
-- Debiti aperti: test E2E/GPU ancora manuali.
+- Debiti aperti: parità GPU ancora verificata a mano; E2E in CI.
 - Preset di fabbrica riparati e coperti da `src/presets.test.ts`; CI GitHub
   Actions (`.github/workflows/ci.yml`) esegue check + test + build.
 - Decisione video **chiusa** (20/10/2026): niente effetti video di nuovo tipo nel

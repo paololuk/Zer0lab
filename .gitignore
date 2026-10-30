@@ -8,3 +8,7 @@ node_modules/
 # Immagini di test locali (non committare: copyright)
 public/test_ref.jpg
 public/test_*.jpg
+
+# Playwright
+test-results/
+playwright-report/
