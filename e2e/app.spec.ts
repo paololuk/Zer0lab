@@ -85,6 +85,25 @@ test('fissaggio: cuoce lo stack e lo svuota', async ({ page }) => {
   await expect(page.getByText('Salvato')).toBeVisible();
 });
 
+test('ISF: esporta recolor.fs', async ({ page }) => {
+  await page.getByText('Dither Master Suite & Error Diffusion').click();
+  await page.getByText('Advanced Color Engine & Palette Pro').click();
+  await page.getByRole('button', { name: 'Aggiungi' }).click();
+  await expect(page.getByText('1 layer attivi')).toBeVisible();
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'ISF', exact: true }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('recolor.fs');
+
+  const file = await download.path();
+  const fs = await import('node:fs/promises');
+  const text = await fs.readFile(file!, 'utf8');
+  expect(text).toContain('"ISFVSN": "2.0"');
+  expect(text).toContain('IMG_NORM_PIXEL(inputImage');
+  expect(text).not.toMatch(/\bu_/);
+});
+
 test('lingua: IT/EN', async ({ page }) => {
   await page.getByRole('button', { name: 'IT', exact: true }).click();
   await expect(page.getByText('Non-Destructive Layer Stack')).toBeVisible();

@@ -8,6 +8,8 @@ import { t, useLang, setLang } from './i18n';
 import { DEFAULT_PRESETS, type StackPreset } from './presets';
 import { historyReducer, initialHistoryState, createEmptyEditorState, type StackItem, type EditorState } from './editorState';
 import { loadProject, saveEditorState, saveProjectImage, clearProject } from './projectStore';
+import { GPU_EFFECTS } from './render/shaders';
+import { buildIsfEffect } from './isf';
 
 const BLEND_MODES = [
   { label: 'Normal', value: 'normal' },
@@ -604,6 +606,27 @@ export default function App() {
     }
   };
 
+  const handleExportIsf = () => {
+    const sel = stack.find(s => s.instanceId === selectedInstanceId);
+    const def = sel ? effectsRegistry[sel.effectId] : null;
+    if (!def) return;
+
+    const isf = buildIsfEffect(def, GPU_EFFECTS[def.id]);
+    if (!isf) {
+      setVaultNotice({ type: 'error', message: t('msg.isfUnsupported') });
+      return;
+    }
+
+    const blob = new Blob([isf], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${def.id}.fs`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    setVaultNotice({ type: 'success', message: t('msg.isfExported') });
+  };
+
   const handleImportProject = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -999,13 +1022,23 @@ export default function App() {
                 <span className="text-xs font-bold uppercase tracking-wider text-amber-500 flex items-center gap-1.5">
                   <Sliders size={14} /> {t('ui.params.title', { name: selectedEffectDef.nameKey ? t(selectedEffectDef.nameKey, undefined, selectedEffectDef.name) : selectedEffectDef.name })}
                 </span>
-                <button 
-                  onClick={randomizeSelectedParams}
-                  className="px-2 py-1 bg-stone-800 hover:bg-stone-700 text-amber-400 rounded border border-stone-700 text-[10px] transition flex items-center gap-1"
-                  title={t('ui.params.randomTitle')}
-                >
-                  <Shuffle size={12} /> Random
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={handleExportIsf}
+                    disabled={!GPU_EFFECTS[selectedEffectDef.id] || GPU_EFFECTS[selectedEffectDef.id].passes.length !== 1}
+                    className="px-2 py-1 bg-stone-800 hover:bg-stone-700 text-stone-300 rounded border border-stone-700 text-[10px] transition flex items-center gap-1 disabled:opacity-30"
+                    title={t('ui.isf.title')}
+                  >
+                    <Download size={12} /> ISF
+                  </button>
+                  <button 
+                    onClick={randomizeSelectedParams}
+                    className="px-2 py-1 bg-stone-800 hover:bg-stone-700 text-amber-400 rounded border border-stone-700 text-[10px] transition flex items-center gap-1"
+                    title={t('ui.params.randomTitle')}
+                  >
+                    <Shuffle size={12} /> Random
+                  </button>
+                </div>
               </div>
 
               {/* EFFECT SPECIFIC PARAMETERS FIRST */}
