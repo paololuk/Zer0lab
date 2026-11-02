@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <title>Zer0lab — ISF Previewer</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0; background: #0c0a09; color: #e7e5e4;
+      font: 13px ui-monospace, Menlo, Consolas, monospace;
+      display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 100vh;
+    }
+    header { grid-column: 1 / -1; padding: 12px 16px; border-bottom: 1px solid #292524; display: flex; gap: 16px; align-items: baseline; }
+    h1 { font-size: 14px; margin: 0; color: #f59e0b; letter-spacing: .04em; }
+    header small { color: #78716c; }
+    header a { color: #a8a29e; margin-left: auto; }
+    #stage { padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    #drop { border: 1px dashed #44403c; border-radius: 8px; padding: 10px 12px; color: #78716c; }
+    #drop.over { border-color: #f59e0b; color: #f59e0b; background: #1c1917; }
+    canvas { width: 100%; max-width: 1000px; background: #111; border: 1px solid #292524; border-radius: 4px; }
+    #side { border-left: 1px solid #292524; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+    #side h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #f59e0b; margin: 0; }
+    .input { display: flex; flex-direction: column; gap: 4px; border-bottom: 1px solid #1c1917; padding-bottom: 8px; }
+    .input label { color: #d6d3d1; font-size: 12px; display: flex; justify-content: space-between; gap: 8px; }
+    .input label span { color: #f59e0b; }
+    input[type=range] { accent-color: #f59e0b; }
+    input[type=color] { width: 100%; height: 28px; background: transparent; border: 1px solid #44403c; border-radius: 4px; }
+    select { background: #1c1917; color: #e7e5e4; border: 1px solid #44403c; border-radius: 4px; padding: 4px; }
+    input[type=checkbox] { accent-color: #f59e0b; width: 16px; height: 16px; }
+    #status { color: #a8a29e; font-size: 12px; }
+    #err { color: #f87171; white-space: pre-wrap; font-size: 11px; max-height: 200px; overflow: auto; }
+    #fileRow { display: flex; gap: 8px; flex-wrap: wrap; }
+    #fileRow label { color: #a8a29e; font-size: 11px; }
+    #fileRow input { color: #78716c; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ZER0LAB · ISF Previewer</h1>
+    <small>passata singola · inputImage + controlli dal JSON</small>
+    <a href="/">← app</a>
+  </header>
+
+  <main id="stage">
+    <div id="drop">Trascina qui un file <strong>.fs</strong> (o un'immagine) — oppure usa i pulsanti qui sotto.</div>
+    <div id="fileRow">
+      <label>Shader <input id="isf-file" type="file" accept=".fs,.frag,text/plain" /></label>
+      <label>Immagine <input id="img-file" type="file" accept="image/*" /></label>
+    </div>
+    <canvas id="canvas" width="960" height="600"></canvas>
+    <div id="status">Pronto.</div>
+    <pre id="err"></pre>
+  </main>
+
+  <aside id="side">
+    <h2>Input</h2>
+    <div id="controls"></div>
+  </aside>
+
+  <script type="module">
+    const DEFAULT_ISF = `/*{
+  "ISFVSN": "2.0",
+  "DESCRIPTION": "Pass-through",
+  "INPUTS": [{ "NAME": "inputImage", "TYPE": "image" }]
+}*/
+void main() {
+  gl_FragColor = IMG_NORM_PIXEL(inputImage, isf_FragNormCoord);
+}`;
+
+    const canvas = document.getElementById('canvas');
+    const statusEl = document.getElementById('status');
+    const errEl = document.getElementById('err');
+    const controlsEl = document.getElementById('controls');
+    const dropEl = document.getElementById('drop');
+
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true });
+    if (!gl) {
+      statusEl.textContent = 'WebGL2 non disponibile.';
+      throw new Error('WebGL2 non disponibile');
+    }
+
+    let prog = null;
+    let uni = {};
+    let inputSpecs = [];
+    let image = null;
+    let tex = null;
+    let buffer = null;
+
+    const VERT = `#version 300 es
+in vec2 aPos;
+out vec2 vUv;
+void main() {
+  vUv = aPos * 0.5 + 0.5;
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}`;
+
+    function compile(type, src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        const log = gl.getShaderInfoLog(s);
+        gl.deleteShader(s);
+        throw new Error(log || 'compilazione fallita');
+      }
+      return s;
+    }
+
+    function buildFragment(meta, body) {
+      const decls = [];
+      for (const inp of meta.INPUTS || []) {
+        if (!inp.NAME || inp.NAME === 'inputImage' || inp.TYPE === 'image') continue;
+        if (inp.TYPE === 'float') decls.push(`uniform float ${inp.NAME};`);
+        else if (inp.TYPE === 'bool') decls.push(`uniform bool ${inp.NAME};`);
+        else if (inp.TYPE === 'long') decls.push(`uniform int ${inp.NAME};`);
+        else if (inp.TYPE === 'color') decls.push(`uniform vec4 ${inp.NAME};`);
+        else if (inp.TYPE === 'point2D') decls.push(`uniform vec2 ${inp.NAME};`);
+      }
+      const safeBody = body.replace(/\bgl_FragColor\b/g, 'fragColor');
+      return `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+uniform sampler2D inputImage;
+uniform vec2 RENDERSIZE;
+uniform float TIME;
+uniform int FRAMEINDEX;
+#define isf_FragNormCoord vUv
+#define IMG_NORM_PIXEL(img, uv) texture(img, uv)
+#define IMG_THIS_NORM_PIXEL(img) texture(img, vUv)
+#define IMG_PIXEL(img, uv) texture(img, (uv) / RENDERSIZE)
+#define IMG_THIS_PIXEL(img) texture(img, vUv)
+#define IMG_SIZE(img) RENDERSIZE
+#define texture2D texture
+${decls.join('\n')}
+${safeBody}
+`;
+    }
+
+    function parseIsf(text) {
+      const m = text.match(/\/\*([\s\S]*?)\*\//);
+      if (!m) throw new Error('header JSON ISF non trovato (/*{ ... }*/)');
+      const meta = JSON.parse(m[1]);
+      const body = text.slice(m.index + m[0].length);
+      return { meta, body };
+    }
+
+    function compileIsf(text) {
+      const { meta, body } = parseIsf(text);
+      const fs = buildFragment(meta, body);
+      const vs = compile(gl.VERTEX_SHADER, VERT);
+      const fsShader = compile(gl.FRAGMENT_SHADER, fs);
+      const p = gl.createProgram();
+      gl.attachShader(p, vs);
+      gl.attachShader(p, fsShader);
+      gl.linkProgram(p);
+      gl.deleteShader(vs);
+      gl.deleteShader(fsShader);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+        throw new Error(gl.getProgramInfoLog(p) || 'link fallito');
+      }
+
+      prog = p;
+      uni = {
+        inputImage: gl.getUniformLocation(p, 'inputImage'),
+        RENDERSIZE: gl.getUniformLocation(p, 'RENDERSIZE'),
+        TIME: gl.getUniformLocation(p, 'TIME'),
+        FRAMEINDEX: gl.getUniformLocation(p, 'FRAMEINDEX'),
+      };
+      inputSpecs = (meta.INPUTS || []).filter((i) => i.NAME !== 'inputImage' && i.TYPE !== 'image');
+
+      if (!buffer) {
+        buffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      }
+
+      buildControls(meta);
+      errEl.textContent = '';
+      statusEl.textContent = `Shader OK · ${inputSpecs.length} input · ${meta.DESCRIPTION || ''}`;
+      resizeToImage();
+      draw();
+    }
+
+    function labelOf(inp) {
+      return inp.LABEL || inp.NAME;
+    }
+
+    function buildControls(meta) {
+      controlsEl.innerHTML = '';
+      const specs = (meta.INPUTS || []).filter((i) => i.NAME !== 'inputImage' && i.TYPE !== 'image');
+      if (!specs.length) {
+        controlsEl.innerHTML = '<div style="color:#78716c;font-size:11px">Nessun input (generatore o pass-through).</div>';
+        return;
+      }
+      for (const inp of specs) {
+        const row = document.createElement('div');
+        row.className = 'input';
+        const lab = document.createElement('label');
+        lab.textContent = labelOf(inp);
+        const val = document.createElement('span');
+        lab.appendChild(val);
+        row.appendChild(lab);
+
+        if (inp.TYPE === 'float') {
+          const min = Number.isFinite(inp.MIN) ? inp.MIN : 0;
+          const max = Number.isFinite(inp.MAX) ? inp.MAX : 1;
+          const def = Number.isFinite(inp.DEFAULT) ? inp.DEFAULT : min;
+          const step = Math.max((max - min) / 200, 0.0001);
+          const el = document.createElement('input');
+          el.type = 'range';
+          el.min = String(min); el.max = String(max); el.step = String(step); el.value = String(def);
+          const paint = () => { val.textContent = Number(el.value).toFixed(3); draw(); };
+          el.addEventListener('input', paint);
+          row.appendChild(el); paint();
+        } else if (inp.TYPE === 'bool') {
+          const el = document.createElement('input');
+          el.type = 'checkbox'; el.checked = !!inp.DEFAULT;
+          const paint = () => { val.textContent = el.checked ? 'on' : 'off'; draw(); };
+          el.addEventListener('change', paint);
+          row.appendChild(el); paint();
+        } else if (inp.TYPE === 'long') {
+          const values = inp.VALUES || [0];
+          const labels = inp.LABELS || values.map(String);
+          const defIdx = Math.max(0, Number.isFinite(inp.DEFAULT) ? inp.DEFAULT : 0);
+          const el = document.createElement('select');
+          values.forEach((v, i) => {
+            const o = document.createElement('option');
+            o.value = String(v); o.textContent = labels[i] ?? String(v);
+            el.appendChild(o);
+          });
+          el.value = String(values[defIdx] ?? values[0] ?? 0);
+          const paint = () => { val.textContent = ''; draw(); };
+          el.addEventListener('change', paint);
+          row.appendChild(el); paint();
+        } else if (inp.TYPE === 'color') {
+          const def = Array.isArray(inp.DEFAULT) ? inp.DEFAULT : [0, 0, 0, 1];
+          const toHex = (c) => '#' + [c[0], c[1], c[2]].map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('');
+          const el = document.createElement('input');
+          el.type = 'color'; el.value = toHex(def);
+          const paint = () => { val.textContent = el.value; draw(); };
+          el.addEventListener('input', paint);
+          row.appendChild(el); paint();
+        } else if (inp.TYPE === 'point2D') {
+          const el = document.createElement('input');
+          el.type = 'range'; el.min = '0'; el.max = '1'; el.step = '0.001';
+          el.value = String(Array.isArray(inp.DEFAULT) ? inp.DEFAULT[0] : 0.5);
+          const paint = () => { val.textContent = Number(el.value).toFixed(2); draw(); };
+          el.addEventListener('input', paint);
+          row.appendChild(el); paint();
+        } else {
+          const note = document.createElement('div');
+          note.style.color = '#78716c'; note.style.fontSize = '11px';
+          note.textContent = `Tipo ${inp.TYPE} non supportato dal previewer`;
+          row.appendChild(note);
+        }
+        controlsEl.appendChild(row);
+      }
+    }
+
+    function setUniforms() {
+      gl.uniform1i(uni.inputImage, 0);
+      gl.uniform2f(uni.RENDERSIZE, canvas.width, canvas.height);
+      gl.uniform1f(uni.TIME, 0);
+      gl.uniform1i(uni.FRAMEINDEX, 0);
+      for (const inp of inputSpecs) {
+        const loc = gl.getUniformLocation(prog, inp.NAME);
+        if (!loc) continue;
+        if (inp.TYPE === 'float') {
+          const row = [...controlsEl.querySelectorAll('.input')].find((r) => r.querySelector('label')?.textContent.startsWith(labelOf(inp)));
+          const el = row?.querySelector('input[type=range]');
+          gl.uniform1f(loc, el ? Number(el.value) : Number(inp.DEFAULT) || 0);
+        } else if (inp.TYPE === 'bool') {
+          const row = [...controlsEl.querySelectorAll('.input')].find((r) => r.querySelector('label')?.textContent.startsWith(labelOf(inp)));
+          const el = row?.querySelector('input[type=checkbox]');
+          gl.uniform1i(loc, el?.checked ? 1 : 0);
+        } else if (inp.TYPE === 'long') {
+          const row = [...controlsEl.querySelectorAll('.input')].find((r) => r.querySelector('label')?.textContent.startsWith(labelOf(inp)));
+          const el = row?.querySelector('select');
+          gl.uniform1i(loc, el ? Number(el.value) : 0);
+        } else if (inp.TYPE === 'color') {
+          const row = [...controlsEl.querySelectorAll('.input')].find((r) => r.querySelector('label')?.textContent.startsWith(labelOf(inp)));
+          const el = row?.querySelector('input[type=color]');
+          const hex = el ? el.value : '#000000';
+          const n = parseInt(hex.slice(1), 16);
+          gl.uniform4f(loc, ((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 1);
+        } else if (inp.TYPE === 'point2D') {
+          gl.uniform2f(loc, 0.5, 0.5);
+        }
+      }
+    }
+
+    function draw() {
+      if (!prog || !image) return;
+      try {
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.useProgram(prog);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        const loc = gl.getAttribLocation(prog, 'aPos');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        setUniforms();
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      } catch (e) {
+        errEl.textContent = String(e);
+      }
+    }
+
+    function resizeToImage() {
+      if (!image) return;
+      const w = Math.min(1000, Math.max(320, image.naturalWidth || 960));
+      const h = Math.round(w * (image.naturalHeight || 600) / (image.naturalWidth || 960));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w; canvas.height = h;
+      }
+    }
+
+    function uploadImage(img) {
+      image = img;
+      if (!tex) tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      resizeToImage();
+      draw();
+    }
+
+    function loadImageUrl(url) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('immagine non caricata'));
+        img.src = url;
+      });
+    }
+
+    async function loadShaderText(text, name = 'shader.fs') {
+      try {
+        compileIsf(text);
+        statusEl.textContent = `Caricato ${name} · ${inputSpecs.length} input`;
+      } catch (e) {
+        errEl.textContent = String(e);
+        statusEl.textContent = 'Errore shader.';
+      }
+    }
+
+    async function loadImageFile(file) {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = await loadImageUrl(url);
+        uploadImage(img);
+        statusEl.textContent = `Immagine: ${file.name}`;
+      } catch (e) {
+        errEl.textContent = String(e);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    function handleFiles(files) {
+      for (const file of files) {
+        if (/\.(fs|frag)$/i.test(file.name) || file.type.startsWith('text/')) {
+          file.text().then((t) => loadShaderText(t, file.name));
+        } else if (file.type.startsWith('image/')) {
+          loadImageFile(file);
+        }
+      }
+    }
+
+    document.getElementById('isf-file').addEventListener('change', (e) => {
+      if (e.target.files?.[0]) handleFiles([e.target.files[0]]);
+    });
+    document.getElementById('img-file').addEventListener('change', (e) => {
+      if (e.target.files?.[0]) handleFiles([e.target.files[0]]);
+    });
+
+    for (const ev of ['dragenter', 'dragover']) {
+      dropEl.addEventListener(ev, (e) => { e.preventDefault(); dropEl.classList.add('over'); });
+    }
+    for (const ev of ['dragleave', 'drop']) {
+      dropEl.addEventListener(ev, (e) => { e.preventDefault(); dropEl.classList.remove('over'); });
+    }
+    dropEl.addEventListener('drop', (e) => handleFiles(e.dataTransfer.files));
+
+    loadImageUrl('/default_cat.jpg').then(uploadImage).catch(() => {});
+    loadShaderText(DEFAULT_ISF, 'pass-through');
+  </script>
+</body>
+</html>

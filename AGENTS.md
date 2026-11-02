@@ -41,6 +41,8 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
 - `http://localhost:5173/gpu-test.html` — parità Canvas2D vs GPU
 - `http://localhost:5173/film-test.html` — griglia Film Stock / grana / ritagli
 - `http://localhost:5173/blur-test.html` — QA visiva di `blur_optical` e `recolor`
+- `http://localhost:5173/isf-test.html` — previewer ISF drag & drop (compila i
+  `.fs` a passata singola e genera i controlli dal JSON)
 
 ## Struttura
 
@@ -52,6 +54,8 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
 - `src/projectStore.ts` — autosave progetto in IndexedDB (stato + immagine),
   ripristino al reload; `Nuovo` azzera anche il salvataggio.
 - `src/isf.ts` — export ISF v1 (solo effetti a passata singola).
+- `isf-test.html` — previewer ISF locale (drag & drop + controlli); gli E2E
+  compilano tutti gli export a passata singola.
 - `src/engine.ts` — rendering dello stack e `GPU_EFFECTS` / `GPU_WORTH_IT`.
 - `src/render/shaders.ts`, `src/render/ShaderSurface.ts` — shader GPU.
 - `src/lib/scratch.ts` — pool di canvas riusabili; indici riservati (0 layer,
@@ -103,6 +107,8 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
   luce, morbidezza lente e carta (neutra/calda/fredda). Canvas2D + GPU.
 - **ISF v1**: il bottone ISF esporta un `.fs` per gli effetti a **passata
   singola** (inputImage + float/bool/long/color). Multi-passata = ISF v2.
+  `isf-test.html` è il previewer locale; gli E2E compilano tutti gli 11 export
+  in WebGL2 (inclusi i casi sampler/bool/long).
 - Fissaggio: cuoce stack + adjustments a piena risoluzione, svuota lo stack;
   irreversibile (in-session: per conservarlo va esportato).
 - Undo/redo: snapshot dello stato unico; Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z / Ctrl+Y.
