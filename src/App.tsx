@@ -1025,7 +1025,7 @@ export default function App() {
                 <div className="flex items-center gap-1">
                   <button
                     onClick={handleExportIsf}
-                    disabled={!GPU_EFFECTS[selectedEffectDef.id] || GPU_EFFECTS[selectedEffectDef.id].passes.length !== 1}
+                    disabled={!GPU_EFFECTS[selectedEffectDef.id]}
                     className="px-2 py-1 bg-stone-800 hover:bg-stone-700 text-stone-300 rounded border border-stone-700 text-[10px] transition flex items-center gap-1 disabled:opacity-30"
                     title={t('ui.isf.title')}
                   >

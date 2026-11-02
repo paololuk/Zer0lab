@@ -3,15 +3,13 @@ import { buildIsfEffect } from '../src/isf';
 import { effectsRegistry } from '../src/effects/registry';
 import { GPU_EFFECTS } from '../src/render/shaders';
 
-const singlePass = Object.keys(GPU_EFFECTS).filter(
-  (id) => GPU_EFFECTS[id].passes.length === 1 && GPU_EFFECTS[id].auxFromPass === undefined,
-);
+const allGpu = Object.keys(GPU_EFFECTS);
 
-test('isf preview: compila tutti gli export a passata singola', async ({ page }) => {
+test('isf preview: compila tutti gli export ISF (1 e più passate)', async ({ page }) => {
   await page.goto('/isf-test.html');
   await expect(page.locator('#status')).toContainText('Caricato');
 
-  for (const id of singlePass) {
+  for (const id of allGpu) {
     const isf = buildIsfEffect(effectsRegistry[id], GPU_EFFECTS[id]);
     expect(isf, `export ISF mancante per ${id}`).toBeTruthy();
 
@@ -21,8 +19,12 @@ test('isf preview: compila tutti gli export a passata singola', async ({ page })
       buffer: Buffer.from(isf!),
     });
 
-    await expect(page.locator('#status')).toContainText(`${id}.fs`);
-    await expect(page.locator('#err')).toHaveText('');
+    await expect.poll(async () => {
+      const err = (await page.locator('#err').textContent())?.trim();
+      const status = (await page.locator('#status').textContent()) || '';
+      if (err) return `ERR ${err}`;
+      return status.includes(`${id}.fs`) ? 'OK' : '';
+    }, { timeout: 5_000 }).toBe('OK');
   }
 
   await expect(page.locator('#controls input[type=range]').first()).toBeVisible();

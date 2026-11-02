@@ -37,7 +37,7 @@
 <body>
   <header>
     <h1>ZER0LAB · ISF Previewer</h1>
-    <small>passata singola · inputImage + controlli dal JSON</small>
+    <small>passata singola o multipla · inputImage + controlli dal JSON</small>
     <a href="/">← app</a>
   </header>
 
@@ -85,6 +85,11 @@ void main() {
     let image = null;
     let tex = null;
     let buffer = null;
+    let passCount = 1;
+    let targetNames = [];
+    let targetStates = [];
+    let targetW = 0;
+    let targetH = 0;
 
     const VERT = `#version 300 es
 in vec2 aPos;
@@ -117,6 +122,8 @@ void main() {
         else if (inp.TYPE === 'point2D') decls.push(`uniform vec2 ${inp.NAME};`);
       }
       const safeBody = body.replace(/\bgl_FragColor\b/g, 'fragColor');
+      const targets = (meta.PASSES || []).map((p) => p.TARGET).filter(Boolean);
+      const targetDecls = targets.map((t) => `uniform sampler2D ${t};`).join('\n');
       return `#version 300 es
 precision highp float;
 in vec2 vUv;
@@ -125,6 +132,8 @@ uniform sampler2D inputImage;
 uniform vec2 RENDERSIZE;
 uniform float TIME;
 uniform int FRAMEINDEX;
+uniform int PASSINDEX;
+${targetDecls}
 #define isf_FragNormCoord vUv
 #define IMG_NORM_PIXEL(img, uv) texture(img, uv)
 #define IMG_THIS_NORM_PIXEL(img) texture(img, vUv)
@@ -166,8 +175,13 @@ ${safeBody}
         RENDERSIZE: gl.getUniformLocation(p, 'RENDERSIZE'),
         TIME: gl.getUniformLocation(p, 'TIME'),
         FRAMEINDEX: gl.getUniformLocation(p, 'FRAMEINDEX'),
+        PASSINDEX: gl.getUniformLocation(p, 'PASSINDEX'),
       };
       inputSpecs = (meta.INPUTS || []).filter((i) => i.NAME !== 'inputImage' && i.TYPE !== 'image');
+      passCount = Math.max(1, (meta.PASSES || []).length);
+      targetNames = (meta.PASSES || []).map((p) => p.TARGET).filter(Boolean);
+      targetW = 0;
+      targetH = 0;
 
       if (!buffer) {
         buffer = gl.createBuffer();
@@ -177,7 +191,7 @@ ${safeBody}
 
       buildControls(meta);
       errEl.textContent = '';
-      statusEl.textContent = `Shader OK · ${inputSpecs.length} input · ${meta.DESCRIPTION || ''}`;
+      statusEl.textContent = `Shader OK · ${passCount} pass · ${inputSpecs.length} input · ${meta.DESCRIPTION || ''}`;
       resizeToImage();
       draw();
     }
@@ -290,19 +304,67 @@ ${safeBody}
       }
     }
 
+    function ensureTargets(w, h) {
+      if (targetW === w && targetH === h && targetStates.length === targetNames.length) return;
+
+      for (const t of targetStates) {
+        gl.deleteTexture(t.tex);
+        gl.deleteFramebuffer(t.fbo);
+      }
+      targetStates = targetNames.map(() => {
+        const t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        const f = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+        return { tex: t, fbo: f };
+      });
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      targetW = w;
+      targetH = h;
+    }
+
     function draw() {
       if (!prog || !image) return;
       try {
-        gl.viewport(0, 0, canvas.width, canvas.height);
+        ensureTargets(canvas.width, canvas.height);
         gl.useProgram(prog);
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
         const loc = gl.getAttribLocation(prog, 'aPos');
         gl.enableVertexAttribArray(loc);
         gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, tex);
-        setUniforms();
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+        for (let pass = 0; pass < passCount; pass++) {
+          const last = pass === passCount - 1;
+          const out = (!last && targetStates[pass]) ? targetStates[pass].fbo : null;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, out);
+          gl.viewport(0, 0, canvas.width, canvas.height);
+          gl.clearColor(0, 0, 0, 1);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.useProgram(prog);
+
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          targetNames.forEach((name, j) => {
+            gl.activeTexture(gl.TEXTURE0 + 1 + j);
+            gl.bindTexture(gl.TEXTURE_2D, targetStates[j].tex);
+            const l = gl.getUniformLocation(prog, name);
+            if (l) gl.uniform1i(l, 1 + j);
+          });
+
+          gl.uniform1i(uni.inputImage, 0);
+          gl.uniform2f(uni.RENDERSIZE, canvas.width, canvas.height);
+          gl.uniform1f(uni.TIME, 0);
+          gl.uniform1i(uni.FRAMEINDEX, 0);
+          if (uni.PASSINDEX) gl.uniform1i(uni.PASSINDEX, pass);
+          setUniforms();
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
       } catch (e) {
         errEl.textContent = String(e);
       }
@@ -344,7 +406,7 @@ ${safeBody}
     async function loadShaderText(text, name = 'shader.fs') {
       try {
         compileIsf(text);
-        statusEl.textContent = `Caricato ${name} · ${inputSpecs.length} input`;
+        statusEl.textContent = `Caricato ${name} · ${passCount} pass · ${inputSpecs.length} input`;
       } catch (e) {
         errEl.textContent = String(e);
         statusEl.textContent = 'Errore shader.';
