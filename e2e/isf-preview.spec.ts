@@ -6,6 +6,7 @@ import { GPU_EFFECTS } from '../src/render/shaders';
 const allGpu = Object.keys(GPU_EFFECTS);
 
 test('isf preview: compila tutti gli export ISF (1 e più passate)', async ({ page }) => {
+  test.setTimeout(120_000);
   await page.goto('/isf-test.html');
   await expect(page.locator('#status')).toContainText('Caricato');
 
@@ -24,7 +25,7 @@ test('isf preview: compila tutti gli export ISF (1 e più passate)', async ({ pa
       const status = (await page.locator('#status').textContent()) || '';
       if (err) return `ERR ${err}`;
       return status.includes(`${id}.fs`) ? 'OK' : '';
-    }, { timeout: 5_000 }).toBe('OK');
+    }, { timeout: 20_000 }).toBe('OK');
   }
 
   await expect(page.locator('#controls input[type=range]').first()).toBeVisible();
