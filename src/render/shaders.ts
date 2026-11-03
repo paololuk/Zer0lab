@@ -375,8 +375,8 @@ void main() {
   if (u_studs > 0.5 && size >= 10.0) {
     float studRadius = (size * 0.3) * clamp(u_depth, 0.5, 1.5);
     vec2 c = vec2(bx + size * 0.5, by + size * 0.5);
-    if (distance(vec2(x, y), c) <= studRadius) col = min(vec3(1.0), body + 40.0 / 255.0);
-    if (distance(vec2(x, y), c - vec2(1.0, 1.0)) <= studRadius * 0.5) col = mix(col, vec3(1.0), 0.6);
+    if (distance(vec2(x, y), c) <= studRadius) col = min(vec3(1.0), body + 25.0 / 255.0);
+    if (distance(vec2(x, y), c - vec2(1.0, 1.0)) <= studRadius * 0.5) col = mix(col, vec3(1.0), 0.35);
   }
   fragColor = vec4(col, 1.0);
 }`],

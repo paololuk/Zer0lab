@@ -19,7 +19,7 @@ export const blocksEffect: EffectDefinition = {
       id: 'studs',
       label: 'Show Raised Studs',
       type: 'boolean',
-      default: true
+      default: false
     },
     depth: {
       id: 'depth',
@@ -28,7 +28,8 @@ export const blocksEffect: EffectDefinition = {
       min: 0.2,
       max: 2.0,
       step: 0.1,
-      default: 1.0
+      default: 1.0,
+      visibleWhen: { param: 'studs', equals: 'true' }
     }
   },
   apply: (ctx, width, height, params) => {
@@ -85,16 +86,16 @@ export const blocksEffect: EffectDefinition = {
           // Stud base
           ctx.beginPath();
           ctx.arc(centerX, centerY, studRadius, 0, Math.PI * 2);
-          const studR = Math.min(255, r + 40);
-          const studG = Math.min(255, g + 40);
-          const studB = Math.min(255, b + 40);
+          const studR = Math.min(255, r + 25);
+          const studG = Math.min(255, g + 25);
+          const studB = Math.min(255, b + 25);
           ctx.fillStyle = `rgb(${studR}, ${studG}, ${studB})`;
           ctx.fill();
 
           // Stud highlight ring
           ctx.beginPath();
           ctx.arc(centerX - 1, centerY - 1, studRadius * 0.5, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(255,255,255,0.6)';
+          ctx.fillStyle = 'rgba(255,255,255,0.35)';
           ctx.fill();
         }
       }
