@@ -33,6 +33,33 @@ interface RollerOption {
   value: string;
 }
 
+interface OptionChipsProps {
+  value: string;
+  options: Array<{ label: string; value: string }>;
+  onChange: (value: string) => void;
+  className?: string;
+}
+
+/** Tutte le opzioni visibili: niente tendina da scorrere per i parametri. */
+const OptionChips: React.FC<OptionChipsProps> = ({ value, options, onChange, className = '' }) => (
+  <div className={`flex flex-wrap gap-1 ${className}`}>
+    {options.map((opt) => (
+      <button
+        key={opt.value}
+        type="button"
+        onClick={() => onChange(opt.value)}
+        className={`px-2 py-1 rounded border text-[10px] font-mono transition ${
+          opt.value === value
+            ? 'bg-amber-600 text-white border-amber-500'
+            : 'bg-stone-950 text-stone-400 border-stone-700 hover:border-stone-500 hover:text-stone-200'
+        }`}
+      >
+        {opt.label}
+      </button>
+    ))}
+  </div>
+);
+
 interface MechanicalRollerProps {
   value: string;
   options: RollerOption[];
@@ -1317,7 +1344,7 @@ export default function App() {
                       )}
 
                       {pDef.type === 'select' && pDef.options && (
-                        <MechanicalRoller
+                        <OptionChips
                           value={val}
                           onChange={(val) => updateSelectedParam(paramKey, val)}
                           options={pDef.options.map(o => o.labelKey ? { ...o, label: t(o.labelKey, undefined, o.label) } : o)}
@@ -1383,10 +1410,10 @@ export default function App() {
                 <div className="text-[10px] text-amber-400 uppercase tracking-widest font-bold flex items-center gap-1.5">
                   <span>🔀</span> {t('ui.params.blendSection')}
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="flex flex-col gap-3">
                   <div className="flex flex-col gap-1">
                     <label className="text-[11px] text-stone-300">{t('ui.params.blend')}</label>
-                    <MechanicalRoller
+                    <OptionChips
                       value={selectedItem.blendMode}
                       onChange={(val) => updateSelectedBlend(val)}
                       options={BLEND_MODES.map(o => ({ ...o, label: t('ui.blend.' + o.value, undefined, o.label) }))}
@@ -1912,7 +1939,7 @@ export default function App() {
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-stone-300">{t('export.format')}</label>
-                <MechanicalRoller
+                <OptionChips
                   value={exportFormat}
                   onChange={(val) => setExportFormat(val)}
                   options={vaultPayload

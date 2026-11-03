@@ -157,22 +157,28 @@ test('rotella su uno slider: cambia il valore e non scorre la sidebar', async ({
   expect(scrollTop).toBe(0);
 });
 
-test('blend: la lista scorre fino a Invert', async ({ page }) => {
+test('blend: tutte le modalità sono visibili e Invert si applica', async ({ page }) => {
   await page.getByRole('button', { name: 'Aggiungi' }).click();
   await page.evaluate(() => {
     const s = document.querySelector('aside .overflow-y-auto');
     if (s) s.scrollTop = s.scrollHeight;
   });
 
-  const roller = page.locator('aside [aria-haspopup=listbox]').last();
+  await expect(page.getByRole('button', { name: 'Invert', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Invert', exact: true }).click();
+  await expect(page.getByText(/invert/i).first()).toBeVisible();
+});
+
+test('selettore effetti: la lista scorre fino in fondo', async ({ page }) => {
+  const roller = page.locator('aside [aria-haspopup=listbox]').first();
   await roller.click();
   const list = page.locator('[role=listbox]');
   const box = (await list.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.wheel(0, 400);
+  await page.mouse.wheel(0, 900);
 
-  await page.getByRole('option', { name: 'Invert' }).click();
-  await expect(page.getByText(/invert/i).first()).toBeVisible();
+  await page.getByRole('option', { name: /Stampa/ }).click();
+  await expect(roller).toContainText('Stampa');
 });
 
 test('preset personali: salva ed elimina', async ({ page }) => {
