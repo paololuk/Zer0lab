@@ -140,6 +140,11 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
 - Progetto: autosave in IndexedDB (immagine + stato) e export/import `.z0lab`
   dalla modale Progetto; indicatore "Salvato" nell'header. `Nuovo` richiede
   doppio click e azzera autosave e storia.
+- `mosaic` (Lego Blocks Mosaic): `blockPct` è una percentuale del lato corto;
+  `mode` ha due sole scelte (Media / Palette LEGO). La palette vive in
+  `effects/blocks.ts` e lo shader la genera da lì (`LEGO_GLSL` in
+  `render/shaders.ts`): non duplicarla. Niente modi sequenziali (errore
+  diffuso) finché non servono davvero.
 - `blur_optical`: gaussiana fino a **100 px**, `sigma = raggio` (come la
   `blur()` CSS). Sulla GPU il kernel è a passo adattivo (49 tap, ±3σ); sul
   Canvas2D il blur viene calcolato su un canvas con i bordi replicati, così non

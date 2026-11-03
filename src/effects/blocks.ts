@@ -43,9 +43,7 @@ export const blocksEffect: EffectDefinition = {
       default: 'mean',
       options: [
         { label: 'Mean (average)', value: 'mean' },
-        { label: 'Center pixel', value: 'center' },
         { label: 'LEGO palette', value: 'lego' },
-        { label: 'Error diffusion', value: 'error' },
       ],
     },
     blockPct: {
@@ -159,60 +157,12 @@ export const blocksEffect: EffectDefinition = {
     const cols = Math.ceil(width / size);
     const rows = Math.ceil(height / size);
 
-    if (mode === 'error') {
-      // Difusione dell'errore a livello di mattoncino, con quantizzazione
-      // grossolana: è il modo che "dithera" il mosaico.
-      const err = new Float32Array(cols * rows * 3);
-      const q = (v: number) => Math.max(0, Math.min(255, Math.round(v / 32) * 32));
-
-      for (let j = 0; j < rows; j++) {
-        for (let i = 0; i < cols; i++) {
-          const x = i * size;
-          const y = j * size;
-          const [mr, mg, mb] = sampleBlock(x, y);
-          const k = (j * cols + i) * 3;
-
-          const tr = Math.max(0, Math.min(255, mr + err[k]));
-          const tg = Math.max(0, Math.min(255, mg + err[k + 1]));
-          const tb = Math.max(0, Math.min(255, mb + err[k + 2]));
-
-          const dr = q(tr), dg = q(tg), db = q(tb);
-          paintTile(x, y, dr, dg, db);
-
-          const er = tr - dr, eg = tg - dg, eb = tb - db;
-          const add = (ii: number, jj: number, w: number) => {
-            if (ii < 0 || ii >= cols || jj >= rows) return;
-            const kk = (jj * cols + ii) * 3;
-            err[kk] += er * w; err[kk + 1] += eg * w; err[kk + 2] += eb * w;
-          };
-          add(i + 1, j, 7 / 16);
-          add(i - 1, j + 1, 3 / 16);
-          add(i, j + 1, 5 / 16);
-          add(i + 1, j + 1, 1 / 16);
-        }
-      }
-      return;
-    }
-
     for (let j = 0; j < rows; j++) {
       for (let i = 0; i < cols; i++) {
         const x = i * size;
         const y = j * size;
-
-        let r: number, g: number, b: number;
-        if (mode === 'center') {
-          const px = Math.min(width - 1, Math.floor(x + size * 0.5));
-          const py = Math.min(height - 1, Math.floor(y + size * 0.5));
-          const idx = (py * width + px) * 4;
-          r = data[idx]; g = data[idx + 1]; b = data[idx + 2];
-        } else {
-          const [mr, mg, mb] = sampleBlock(x, y);
-          if (mode === 'lego') {
-            [r, g, b] = nearestLego(mr, mg, mb);
-          } else {
-            r = clamp255(mr); g = clamp255(mg); b = clamp255(mb);
-          }
-        }
+        const [mr, mg, mb] = sampleBlock(x, y);
+        const [r, g, b] = mode === 'lego' ? nearestLego(mr, mg, mb) : [clamp255(mr), clamp255(mg), clamp255(mb)];
         paintTile(x, y, r, g, b);
       }
     }
