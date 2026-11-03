@@ -266,7 +266,9 @@ function gpuSupport(stack: LayerSpec[]): { capable: boolean; worthIt: boolean } 
     if (!layer.enabled) continue;
     any = true;
     const def = effectsRegistry[layer.effectId];
-    if (!def || !GPU_EFFECTS[layer.effectId]) return { capable: false, worthIt: false };
+    const gpuDef = GPU_EFFECTS[layer.effectId];
+    if (!def || !gpuDef) return { capable: false, worthIt: false };
+    if (gpuDef.cpuOnly?.(layer.params ?? {})) return { capable: false, worthIt: false };
     if (!(layer.blendMode in BLEND_INDEX)) return { capable: false, worthIt: false };
     for (const p of Object.values(def.parameters)) {
       if (!GPU_PARAM_TYPES.has(p.type)) return { capable: false, worthIt: false };

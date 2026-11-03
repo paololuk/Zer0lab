@@ -88,6 +88,8 @@ export interface GpuEffect {
   passes: string[];
   /** Salva l'ingresso di questa passata in `u_aux` per le passate successive. */
   auxFromPass?: number;
+  /** Con questi parametri l'effetto va su Canvas2D (es. passaggi sequenziali). */
+  cpuOnly?: (params: Record<string, any>) => boolean;
 }
 
 /**
@@ -333,34 +335,59 @@ void main() {
   },
 
   // Port fedele di effects/blocks.ts (mosaico mattoncini con studs).
-  // Chiave = 'mosaic' (è la chiave nel registry).
+  // Chiave = 'mosaic' (è la chiave nel registry). Il modo "error" è
+  // sequenziale: quel layer viene renderizzato su Canvas2D (vedi cpuOnly).
   mosaic: {
     id: 'mosaic',
+    cpuOnly: (p) => p.mode === 'error',
     passes: [SAMPLE_TOP + /* glsl */ `
+const vec3 LEGO[32] = vec3[32](
+  vec3(244.0, 244.0, 244.0), vec3(5.0, 19.0, 29.0), vec3(160.0, 165.0, 169.0), vec3(108.0, 110.0, 104.0),
+  vec3(201.0, 26.0, 9.0), vec3(114.0, 14.0, 15.0), vec3(254.0, 138.0, 24.0), vec3(242.0, 205.0, 55.0),
+  vec3(187.0, 233.0, 11.0), vec3(35.0, 120.0, 65.0), vec3(24.0, 70.0, 50.0), vec3(75.0, 159.0, 74.0),
+  vec3(160.0, 188.0, 172.0), vec3(0.0, 85.0, 191.0), vec3(10.0, 52.0, 99.0), vec3(90.0, 147.0, 219.0),
+  vec3(159.0, 195.0, 233.0), vec3(54.0, 174.0, 191.0), vec3(129.0, 0.0, 123.0), vec3(146.0, 57.0, 120.0),
+  vec3(200.0, 112.0, 160.0), vec3(228.0, 173.0, 200.0), vec3(88.0, 42.0, 18.0), vec3(53.0, 33.0, 0.0),
+  vec3(228.0, 205.0, 158.0), vec3(149.0, 138.0, 115.0), vec3(208.0, 145.0, 104.0), vec3(137.0, 135.0, 136.0),
+  vec3(155.0, 154.0, 95.0), vec3(169.0, 85.0, 0.0), vec3(170.0, 125.0, 85.0), vec3(7.0, 139.0, 201.0)
+);
+vec3 nearestLego(vec3 c) {
+  float best = 1e9; vec3 outC = c;
+  for (int i = 0; i < 32; i++) {
+    vec3 d = (c - LEGO[i] / 255.0) * vec3(0.547, 0.766, 0.338);
+    float dd = dot(d, d);
+    if (dd < best) { best = dd; outC = LEGO[i] / 255.0; }
+  }
+  return outC;
+}
 void main() {
   float x = vUv.x * resolution.x;
   float y = (1.0 - vUv.y) * resolution.y;
-  // Dimensione relativa al lato corto: stesso mosaico a ogni risoluzione.
   float size = max(4.0, floor(min(resolution.x, resolution.y) * u_blockPct * 0.01 + 0.5));
   float bx = floor(x / size) * size;
   float by = floor(y / size) * size;
 
-  // Media del mattoncino su una griglia 8x8: il costo non cresce col raggio.
-  float stepB = max(1.0, size / 8.0);
-  vec3 sum = vec3(0.0); float count = 0.0;
-  for (int cy = 0; cy < 8; cy++) {
-    float yy = by + (float(cy) + 0.5) * stepB;
-    if (yy > resolution.y - 1.0) break;
-    for (int cx = 0; cx < 8; cx++) {
-      float xx = bx + (float(cx) + 0.5) * stepB;
-      if (xx > resolution.x - 1.0) break;
-      sum += texTop(u_src, vec2(floor(xx), floor(yy)));
-      count += 1.0;
+  vec3 body;
+  if (u_mode == 1) {
+    body = texTop(u_src, vec2(floor(bx + size * 0.5), floor(by + size * 0.5)));
+  } else {
+    // Media del mattoncino su una griglia 8x8 (costo costante).
+    float stepB = max(1.0, size / 8.0);
+    vec3 sum = vec3(0.0); float count = 0.0;
+    for (int cy = 0; cy < 8; cy++) {
+      float yy = by + (float(cy) + 0.5) * stepB;
+      if (yy > resolution.y - 1.0) break;
+      for (int cx = 0; cx < 8; cx++) {
+        float xx = bx + (float(cx) + 0.5) * stepB;
+        if (xx > resolution.x - 1.0) break;
+        sum += texTop(u_src, vec2(floor(xx), floor(yy)));
+        count += 1.0;
+      }
     }
+    body = count > 0.5 ? sum / count : vec3(30.0 / 255.0);
+    if (u_mode == 2) body = nearestLego(body);
   }
-  if (count < 0.5) { fragColor = vec4(vec3(30.0 / 255.0), 1.0); return; }
 
-  vec3 body = sum / count;
   float lx = x - bx, ly = y - by;
   float bevelK = clamp(u_bevel, 0.0, 100.0) * 0.01;
   float inset = bevelK > 0.0 ? 1.0 : 0.0;
@@ -372,10 +399,8 @@ void main() {
   if (bevelK > 0.0 && bodyW > 2.0) {
     float bv = min(floor(bodyW * 0.5), max(1.0, floor(size * bevelK * 0.12 + 0.5)));
     float a = 0.45 * bevelK;
-    // chiaro alto/sinistra
     if (lx >= inset && lx < inset + bodyW && ly >= inset && ly < inset + bv) col = mix(col, vec3(1.0), a);
     if (ly >= inset && ly < inset + bodyW && lx >= inset && lx < inset + bv) col = mix(col, vec3(1.0), a);
-    // scuro basso/destra
     if (lx >= inset && lx < inset + bodyW && ly >= inset + bodyW - bv && ly < inset + bodyW) col = mix(col, vec3(0.0), a);
     if (ly >= inset && ly < inset + bodyW && lx >= inset + bodyW - bv && lx < inset + bodyW) col = mix(col, vec3(0.0), a);
   }
