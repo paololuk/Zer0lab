@@ -86,7 +86,11 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
 - La versione mostrata nell'header viene da `package.json` via `__APP_VERSION__`
   (definito in `vite.config.ts`); in dev compare anche `DEV`.
 - Preset personali: chip `★ nome` con `✕` per eliminarli (localStorage).
-- La barra in basso mostra nome file e dimensioni dell'immagine.
+- Didascalia sopra il canvas: nome file e dimensioni dell'immagine.
+- Rotella: sul canvas = zoom (25–300%), su uno slider = cambia il valore
+  (Shift = passi fini), altrove = scorre la sidebar. `RangeInput`
+  (`src/components/RangeInput.tsx`) usa un listener nativo non passivo, perché
+  React registra `wheel` come passivo. Scorciatoie zoom: `+`, `-`, `0` (fit).
 - I messaggi (toast) spariscono da soli dopo 5 s.
 
 ## i18n (IT / EN)

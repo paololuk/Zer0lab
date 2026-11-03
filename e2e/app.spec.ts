@@ -133,6 +133,30 @@ test('modali: Esc chiude la guida', async ({ page }) => {
   await expect(page.getByText('Come si usa:')).toHaveCount(0);
 });
 
+test('zoom: rotella sul canvas, tastiera 0 per adattare', async ({ page }) => {
+  const zoom = () => page.locator('main .w-12').innerText();
+  await expect.poll(zoom).toBe('100%');
+
+  const box = await page.locator('main canvas.block').boundingBox();
+  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await page.mouse.wheel(0, -120);
+  await expect.poll(zoom).toBe('110%');
+
+  await page.keyboard.press('0');
+  await expect.poll(zoom).toBe('100%');
+});
+
+test('rotella su uno slider: cambia il valore e non scorre la sidebar', async ({ page }) => {
+  const slider = page.locator('aside input[type=range]').first();
+  const box = await slider.boundingBox();
+  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height + 5);
+  await page.mouse.wheel(0, -120);
+
+  await expect(page.getByText('Exposure: +1')).toBeVisible();
+  const scrollTop = await page.evaluate(() => document.querySelector('aside .overflow-y-auto')?.scrollTop);
+  expect(scrollTop).toBe(0);
+});
+
 test('preset personali: salva ed elimina', async ({ page }) => {
   await page.getByRole('button', { name: 'Cinematic Amber Sunset' }).click();
   await page.evaluate(() => {

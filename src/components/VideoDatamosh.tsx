@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { t, useLang } from '../i18n';
+import { RangeInput } from './RangeInput';
 
 export const VideoDatamosh: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   useLang(); // sottoscrizione: la lingua cambia anche dentro il lab video
@@ -308,14 +309,14 @@ export const VideoDatamosh: React.FC<{ onClose: () => void }> = ({ onClose }) =>
               <span>Smear Intensity</span>
               <span>{Math.round(smearIntensity * 100)}%</span>
             </div>
-            <input 
-              type="range" 
-              min="0.5" 
-              max="0.98" 
-              step="0.01" 
+            <RangeInput
+              min={0.5}
+              max={0.98}
+              step={0.01}
               value={smearIntensity}
-              onChange={(e) => setSmearIntensity(parseFloat(e.target.value))}
+              onChange={setSmearIntensity}
               className="w-full accent-red-500 bg-stone-800 h-1.5 rounded cursor-pointer"
+              title="Smear Intensity"
             />
           </div>
 
@@ -324,14 +325,14 @@ export const VideoDatamosh: React.FC<{ onClose: () => void }> = ({ onClose }) =>
               <span>RGB Time Shift (Glitch)</span>
               <span>{rgbOffset}px</span>
             </div>
-            <input 
-              type="range" 
-              min="0" 
-              max="15" 
-              step="1" 
+            <RangeInput
+              min={0}
+              max={15}
+              step={1}
               value={rgbOffset}
-              onChange={(e) => setRgbOffset(parseInt(e.target.value))}
+              onChange={setRgbOffset}
               className="w-full accent-red-500 bg-stone-800 h-1.5 rounded cursor-pointer"
+              title="RGB Time Shift"
             />
           </div>
 

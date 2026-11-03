@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Sliders, RefreshCw, Download, Image as ImageIcon, Sparkles, Plus, Trash2, ArrowUp, ArrowDown, Eye, EyeOff, Layers, Bookmark, Check, HelpCircle, X, Shuffle, ZoomIn, ZoomOut, Maximize2, Video, FlaskConical, Undo2, Redo2, FolderOpen, Upload } from 'lucide-react';
 import { effectsRegistry } from './effects/registry';
 import { VideoDatamosh } from './components/VideoDatamosh';
+import { RangeInput } from './components/RangeInput';
 import { embedSecret, extractSecret, SecretPayload } from './lib/steganography';
 import { renderStack, computeHistogram, DEFAULT_DEV, type DevState } from './engine';
 import { t, useLang, setLang } from './i18n';
@@ -336,6 +337,7 @@ export default function App() {
   const dragStart = useRef<{ x: number, y: number }>({ x: 0, y: 0 });
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const projectFileRef = useRef<HTMLInputElement | null>(null);
   const maskOverlayRef = useRef<HTMLCanvasElement | null>(null);
@@ -819,6 +821,45 @@ export default function App() {
   const selectedItem = stack.find(s => s.instanceId === selectedInstanceId);
   const selectedEffectDef = selectedItem ? effectsRegistry[selectedItem.effectId] : null;
   const maskActive = selectedEffectDef?.id === 'dodge_burn' && maskDrag;
+  const maskActiveRef = useRef(maskActive);
+  maskActiveRef.current = maskActive;
+
+  // Rotella sul canvas = zoom (niente scroll della pagina). Con la maschera
+  // attiva la rotella resta al raggio della maschera (gestito più sotto).
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (maskActiveRef.current) return;
+      e.preventDefault();
+      const dir = e.deltaY < 0 ? 1 : -1;
+      setZoomLevel((z) => Math.max(25, Math.min(300, z + dir * 10)));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
+  // Scorciatoie zoom: + / - / 0 (fit).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        setZoomLevel((z) => Math.min(300, z + 10));
+      } else if (e.key === '-') {
+        e.preventDefault();
+        setZoomLevel((z) => Math.max(25, z - 10));
+      } else if (e.key === '0') {
+        e.preventDefault();
+        setZoomLevel(100);
+        setPanOffset({ x: 0, y: 0 });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const applyMaskPoint = (e: React.MouseEvent) => {
     const canvas = canvasRef.current;
@@ -1006,23 +1047,23 @@ export default function App() {
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="flex flex-col gap-1">
                 <span className="text-[10px] text-stone-400 font-mono">{t('ui.adjustments.exposure')}: {devExposure > 0 ? `+${devExposure}` : devExposure}</span>
-                <input type="range" min="-100" max="100" value={devExposure} onChange={(e) => setDevExposure(Number(e.target.value))} className="accent-amber-500 h-1 bg-stone-800 rounded" />
+                <RangeInput min={-100} max={100} value={devExposure} onChange={setDevExposure} className="accent-amber-500 h-1 bg-stone-800 rounded" />
               </div>
               <div className="flex flex-col gap-1">
                 <span className="text-[10px] text-stone-400 font-mono">{t('ui.adjustments.contrast')}: {devContrast > 0 ? `+${devContrast}` : devContrast}</span>
-                <input type="range" min="-100" max="100" value={devContrast} onChange={(e) => setDevContrast(Number(e.target.value))} className="accent-amber-500 h-1 bg-stone-800 rounded" />
+                <RangeInput min={-100} max={100} value={devContrast} onChange={setDevContrast} className="accent-amber-500 h-1 bg-stone-800 rounded" />
               </div>
               <div className="flex flex-col gap-1">
                 <span className="text-[10px] text-stone-400 font-mono">{t('ui.adjustments.brightness')}: {devBrightness > 0 ? `+${devBrightness}` : devBrightness}</span>
-                <input type="range" min="-100" max="100" value={devBrightness} onChange={(e) => setDevBrightness(Number(e.target.value))} className="accent-amber-500 h-1 bg-stone-800 rounded" />
+                <RangeInput min={-100} max={100} value={devBrightness} onChange={setDevBrightness} className="accent-amber-500 h-1 bg-stone-800 rounded" />
               </div>
               <div className="flex flex-col gap-1">
                 <span className="text-[10px] text-stone-400 font-mono">{t('ui.adjustments.highlights')}: {devHighlights > 0 ? `+${devHighlights}` : devHighlights}</span>
-                <input type="range" min="-100" max="100" value={devHighlights} onChange={(e) => setDevHighlights(Number(e.target.value))} className="accent-amber-500 h-1 bg-stone-800 rounded" />
+                <RangeInput min={-100} max={100} value={devHighlights} onChange={setDevHighlights} className="accent-amber-500 h-1 bg-stone-800 rounded" />
               </div>
               <div className="flex flex-col gap-1 col-span-2">
                 <span className="text-[10px] text-stone-400 font-mono">{t('ui.adjustments.shadows')}: {devShadows > 0 ? `+${devShadows}` : devShadows}</span>
-                <input type="range" min="-100" max="100" value={devShadows} onChange={(e) => setDevShadows(Number(e.target.value))} className="accent-amber-500 h-1 bg-stone-800 rounded" />
+                <RangeInput min={-100} max={100} value={devShadows} onChange={setDevShadows} className="accent-amber-500 h-1 bg-stone-800 rounded" />
               </div>
             </div>
 
@@ -1253,14 +1294,14 @@ export default function App() {
                       </div>
 
                       {pDef.type === 'slider' && (
-                        <input 
-                          type="range"
+                        <RangeInput
                           min={pDef.min ?? 0}
                           max={pDef.max ?? 100}
                           step={pDef.step ?? 1}
                           value={val}
-                          onChange={(e) => updateSelectedParam(paramKey, parseFloat(e.target.value))}
+                          onChange={(v) => updateSelectedParam(paramKey, v)}
                           className="accent-amber-500 cursor-pointer"
+                          title={pDef.labelKey ? t(pDef.labelKey, undefined, pDef.label) : pDef.label}
                         />
                       )}
 
@@ -1349,14 +1390,14 @@ export default function App() {
                       <span className="text-stone-300">{t('ui.params.opacity')}</span>
                       <span className="text-amber-400 font-bold">{Math.round((selectedItem.opacity ?? 1.0) * 100)}%</span>
                     </div>
-                    <input 
-                      type="range" 
-                      min="0" 
-                      max="1" 
-                      step="0.05" 
+                    <RangeInput
+                      min={0}
+                      max={1}
+                      step={0.05}
                       value={selectedItem.opacity ?? 1.0}
-                      onChange={(e) => updateSelectedOpacity(parseFloat(e.target.value))}
+                      onChange={updateSelectedOpacity}
                       className="accent-amber-500 mt-1 cursor-pointer"
+                      title={t('ui.params.opacity')}
                     />
                   </div>
                 </div>
@@ -1409,7 +1450,7 @@ export default function App() {
       </aside>
 
       {/* CANVAS MAIN PREVIEW AREA */}
-      <main className="flex-1 flex flex-col items-center justify-center relative p-6 overflow-hidden bg-stone-950">
+      <main ref={viewportRef} className="flex-1 flex flex-col items-center justify-center relative p-6 overflow-hidden bg-stone-950">
 
         {/* DIDASCALIA IMMAGINE */}
         <div className="absolute top-3 left-4 z-10 max-w-[60%] truncate text-[10px] font-mono text-stone-600">
@@ -1882,13 +1923,13 @@ export default function App() {
                     <span>{t('export.quality')}</span>
                     <span className="text-amber-400 font-bold">{exportQuality}%</span>
                   </div>
-                  <input 
-                    type="range" 
-                    min="50" 
-                    max="100" 
+                  <RangeInput
+                    min={50}
+                    max={100}
                     value={exportQuality}
-                    onChange={(e) => setExportQuality(parseInt(e.target.value))}
+                    onChange={setExportQuality}
                     className="accent-amber-500 cursor-pointer"
+                    title={t('export.quality')}
                   />
                 </div>
               )}
