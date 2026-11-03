@@ -24,13 +24,13 @@ test('boot: UI principale e canvas', async ({ page }) => {
 
 test('aggiungi layer + undo/redo', async ({ page }) => {
   await page.getByRole('button', { name: 'Aggiungi' }).click();
-  await expect(page.getByText('1 layer attivi')).toBeVisible();
+  await expect(page.getByText('1 layer attivo')).toBeVisible();
 
   await page.locator('button[title^="Annulla"]').click();
   await expect(page.getByText('0 layer attivi')).toBeVisible();
 
   await page.locator('button[title^="Ripeti"]').click();
-  await expect(page.getByText('1 layer attivi')).toBeVisible();
+  await expect(page.getByText('1 layer attivo')).toBeVisible();
 });
 
 test('slider exposure + undo', async ({ page }) => {
@@ -45,17 +45,17 @@ test('slider exposure + undo', async ({ page }) => {
 
 test('autosave: il layer sopravvive al reload', async ({ page }) => {
   await page.getByRole('button', { name: 'Aggiungi' }).click();
-  await expect(page.getByText('1 layer attivi')).toBeVisible();
+  await expect(page.getByText('1 layer attivo')).toBeVisible();
   await page.waitForTimeout(1100);
 
   await page.reload();
   await ready(page);
-  await expect(page.getByText('1 layer attivi')).toBeVisible();
+  await expect(page.getByText('1 layer attivo')).toBeVisible();
 });
 
 test('progetto: export .z0lab, nuovo, import', async ({ page }) => {
   await page.getByRole('button', { name: 'Aggiungi' }).click();
-  await expect(page.getByText('1 layer attivi')).toBeVisible();
+  await expect(page.getByText('1 layer attivo')).toBeVisible();
 
   await page.getByRole('button', { name: 'Progetto' }).click();
   const downloadPromise = page.waitForEvent('download');
@@ -71,13 +71,13 @@ test('progetto: export .z0lab, nuovo, import', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Progetto' }).click();
   await page.locator('input[type=file][accept*=".z0lab"]').setInputFiles(file!);
-  await expect(page.getByText('1 layer attivi')).toBeVisible();
+  await expect(page.getByText('1 layer attivo')).toBeVisible();
   await expect(page.getByText(/Progetto importato/)).toBeVisible();
 });
 
 test('fissaggio: cuoce lo stack e lo svuota', async ({ page }) => {
   await page.getByRole('button', { name: 'Aggiungi' }).click();
-  await expect(page.getByText('1 layer attivi')).toBeVisible();
+  await expect(page.getByText('1 layer attivo')).toBeVisible();
 
   await page.getByRole('button', { name: 'Fissa la stampa' }).click();
   await page.getByRole('button', { name: 'Fissa (irreversibile)' }).click();
@@ -89,7 +89,7 @@ test('ISF: esporta recolor.fs', async ({ page }) => {
   await page.getByText('Dither Master Suite & Error Diffusion').click();
   await page.getByText('Advanced Color Engine & Palette Pro').click();
   await page.getByRole('button', { name: 'Aggiungi' }).click();
-  await expect(page.getByText('1 layer attivi')).toBeVisible();
+  await expect(page.getByText('1 layer attivo')).toBeVisible();
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'ISF', exact: true }).click();
@@ -110,4 +110,39 @@ test('lingua: IT/EN', async ({ page }) => {
 
   await page.getByRole('button', { name: 'EN', exact: true }).click();
   await expect(page.getByText('Stack dei Layer Non-Destruttivi')).toBeVisible();
+});
+
+test('stack: la lista mostra in cima il layer applicato per ultimo', async ({ page }) => {
+  await page.getByRole('button', { name: 'Cinematic Amber Sunset' }).click();
+  await expect(page.getByText('3 layer attivi')).toBeVisible();
+
+  const top = await page.getByText('Pro Optical Blur & Atmosphere Suite').first().boundingBox();
+  const bottom = await page.getByText('Cinematic Film Halation & Glow').first().boundingBox();
+  expect(top!.y).toBeLessThan(bottom!.y);
+
+  // "Su" sposta il layer verso la cima della lista (più tardi nel compositing).
+  await page.locator('button[title="Sposta Su"]').last().click();
+  const moved = await page.getByText('Cinematic Film Halation & Glow').first().boundingBox();
+  expect(moved!.y).toBeLessThan(bottom!.y);
+});
+
+test('modali: Esc chiude la guida', async ({ page }) => {
+  await page.getByRole('button', { name: 'Aiuto' }).click();
+  await expect(page.getByText('Come si usa:')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Come si usa:')).toHaveCount(0);
+});
+
+test('preset personali: salva ed elimina', async ({ page }) => {
+  await page.getByRole('button', { name: 'Cinematic Amber Sunset' }).click();
+  await page.evaluate(() => {
+    const s = document.querySelector('aside .overflow-y-auto');
+    if (s) s.scrollTop = s.scrollHeight;
+  });
+  await page.getByPlaceholder('Nome del preset...').fill('Test UI');
+  await page.getByRole('button', { name: 'Salva', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Test UI/ })).toBeVisible();
+
+  await page.getByTitle('Elimina preset').click();
+  await expect(page.getByRole('button', { name: /Test UI/ })).toHaveCount(0);
 });

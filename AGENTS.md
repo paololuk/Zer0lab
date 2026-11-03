@@ -61,6 +61,10 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
 - `src/lib/scratch.ts` — pool di canvas riusabili; indici riservati (0 layer,
   1..8 effetti, 9 istogramma). Non trattenere le superfici tra frame.
 - `src/lib/steganography.ts` — Darkroom Vault (LSB, richiede export PNG).
+- `src/App.tsx` — UI principale. Il `MechanicalRoller` (selettore effetto, blend,
+  formati) apre la lista in un portale `position: fixed`: dentro la sidebar
+  verrebbe tagliata dall'overflow. Le modali si chiudono con Esc e click sullo
+  sfondo. Drag & drop di un'immagine o di un `.z0lab` sulla finestra.
 - `src/components/VideoDatamosh.tsx` — lab video.
 - `e2e/` + `playwright.config.ts` — test end-to-end Playwright.
 - `test_script.js` è un prototipo legacy, non fa parte della build.
@@ -77,6 +81,14 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
 - Immagini di test locali non vanno committate.
 - **Mai** committare segreti, token o chiavi API.
 
+## UI desktop
+
+- La versione mostrata nell'header viene da `package.json` via `__APP_VERSION__`
+  (definito in `vite.config.ts`); in dev compare anche `DEV`.
+- Preset personali: chip `★ nome` con `✕` per eliminarli (localStorage).
+- La barra in basso mostra nome file e dimensioni dell'immagine.
+- I messaggi (toast) spariscono da soli dopo 5 s.
+
 ## i18n (IT / EN)
 
 - Le stringhe UI stanno in `src/i18n.ts` (dizionari `it` / `en`, chiavi `ui.*`).
@@ -87,12 +99,15 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
 - Lingua: `useLang()` + `setLang()`; persistita in `localStorage`
   (`zer0lab_lang`), default da `navigator.language`.
 - Aggiungere sempre **entrambe** le lingue (fallback: italiano).
-- Non ancora tradotti: `VideoDatamosh` e i nomi dei preset di fabbrica.
+- Tradotti anche `VideoDatamosh` e la guida; restano in inglese parecchie
+  etichette dei parametri degli effetti (termini tecnici) e i nomi dei preset
+  di fabbrica.
 
 ## Stato (2026-10-21)
 
-- Versione: **1.1.5**. Ultimo lavoro: camera oscura (commit `ac019bf`) —
-  Dodge & Burn, evidenziazione strumenti e Fissaggio.
+- Versione: **1.1.6**. Ultimo lavoro: passata di rifinitura UI — selettore
+  effetto riparato (portale), modali con Esc/sfondo, drag & drop, preset
+  eliminabili, versione da `package.json`, guida con istruzioni d'uso.
 - 20 effetti nel registry; **16 su GPU**, 4 solo Canvas2D: `ascii`, `glitch`,
   `dither`, `pixel_sort`.
 - Camera oscura: 7 effetti con flag `darkroom` (`film_stock`, `development`,

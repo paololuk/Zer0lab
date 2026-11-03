@@ -1,4 +1,5 @@
 import React, { useRef, useEffect, useState, useMemo, useReducer } from 'react';
+import { createPortal } from 'react-dom';
 import { Sliders, RefreshCw, Download, Image as ImageIcon, Sparkles, Plus, Trash2, ArrowUp, ArrowDown, Eye, EyeOff, Layers, Bookmark, Check, HelpCircle, X, Shuffle, ZoomIn, ZoomOut, Maximize2, Video, FlaskConical, Undo2, Redo2, FolderOpen, Upload } from 'lucide-react';
 import { effectsRegistry } from './effects/registry';
 import { VideoDatamosh } from './components/VideoDatamosh';
@@ -38,8 +39,19 @@ interface MechanicalRollerProps {
   className?: string;
 }
 
+interface RollerMenu {
+  left: number;
+  width: number;
+  top?: number;
+  bottom?: number;
+  maxHeight: number;
+}
+
 const MechanicalRoller: React.FC<MechanicalRollerProps> = ({ value, options, onChange, className = "" }) => {
   const [isOpen, setIsOpen] = React.useState(false);
+  const [menu, setMenu] = React.useState<RollerMenu | null>(null);
+  const rootRef = React.useRef<HTMLDivElement | null>(null);
+  const listRef = React.useRef<HTMLDivElement | null>(null);
   const currentIndex = options.findIndex(o => o.value === value);
   const currentOption = options[currentIndex !== -1 ? currentIndex : 0];
 
@@ -55,12 +67,63 @@ const MechanicalRoller: React.FC<MechanicalRollerProps> = ({ value, options, onC
     onChange(options[newIdx].value);
   };
 
+  // La lista è in un portale con position: fixed: dentro la sidebar verrebbe
+  // tagliata dall'overflow del contenitore scorrevole.
+  const placeMenu = React.useCallback(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const gap = 4;
+    const spaceBelow = window.innerHeight - r.bottom - gap - 8;
+    const spaceAbove = r.top - gap - 8;
+    const wanted = Math.min(320, options.length * 32 + 8);
+    const below = spaceBelow >= Math.min(wanted, 260) || spaceBelow >= spaceAbove;
+    setMenu({
+      left: Math.min(r.left, window.innerWidth - r.width - 8),
+      width: r.width,
+      top: below ? r.bottom + gap : undefined,
+      bottom: below ? undefined : window.innerHeight - r.top + gap,
+      maxHeight: Math.max(96, Math.min(wanted, below ? spaceBelow : spaceAbove)),
+    });
+  }, [options.length]);
+
+  React.useLayoutEffect(() => {
+    if (!isOpen) { setMenu(null); return; }
+    placeMenu();
+    const onScrollOrResize = () => placeMenu();
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (rootRef.current?.contains(target) || listRef.current?.contains(target)) return;
+      setIsOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    window.addEventListener('resize', onScrollOrResize);
+    window.addEventListener('scroll', onScrollOrResize, true);
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('resize', onScrollOrResize);
+      window.removeEventListener('scroll', onScrollOrResize, true);
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [isOpen, placeMenu]);
+
+  // Porta in vista la voce corrente quando la lista si apre.
+  React.useLayoutEffect(() => {
+    if (!isOpen) return;
+    const el = listRef.current?.querySelector('[aria-selected="true"]') as HTMLElement | null;
+    el?.scrollIntoView({ block: 'nearest' });
+  }, [isOpen, menu]);
+
   return (
-    <div className={`relative flex items-center bg-stone-950 border border-stone-700 rounded overflow-hidden shadow-inner font-mono ${className}`}>
+    <div ref={rootRef} className={`relative flex min-w-0 items-center bg-stone-950 border border-stone-700 rounded shadow-inner font-mono ${className}`}>
       <button
         type="button"
         onClick={handlePrev}
-        className="px-2.5 py-1.5 bg-stone-900 hover:bg-red-950/80 hover:text-red-400 text-stone-400 border-r border-stone-800 transition text-xs font-bold select-none active:scale-95"
+        className="px-2.5 py-1.5 bg-stone-900 hover:bg-amber-500/20 hover:text-amber-400 text-stone-400 border-r border-stone-800 rounded-l transition text-xs font-bold select-none active:scale-95"
         title={t('ui.mech.prev')}
       >
         ◀
@@ -68,8 +131,24 @@ const MechanicalRoller: React.FC<MechanicalRollerProps> = ({ value, options, onC
 
       <div 
         onClick={() => setIsOpen(!isOpen)}
-        className="flex-1 px-3 py-1.5 bg-gradient-to-b from-stone-900 via-stone-950 to-stone-900 text-center cursor-pointer select-none relative group overflow-hidden"
-        title={t('ui.mech.open')}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setIsOpen(!isOpen);
+          } else if (e.key === 'ArrowLeft' && options.length) {
+            e.preventDefault();
+            onChange(options[(currentIndex - 1 + options.length) % options.length].value);
+          } else if (e.key === 'ArrowRight' && options.length) {
+            e.preventDefault();
+            onChange(options[(currentIndex + 1) % options.length].value);
+          }
+        }}
+        tabIndex={0}
+        className="flex-1 px-3 py-1.5 bg-gradient-to-b from-stone-900 via-stone-950 to-stone-900 text-center cursor-pointer select-none relative group overflow-hidden focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-500"
+        title={currentOption ? currentOption.label : t('ui.mech.open')}
+        role="button"
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
       >
         <div className="absolute inset-0 bg-white/5 pointer-events-none opacity-50 group-hover:opacity-100 transition" />
         <div className="text-xs text-amber-400 font-bold truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
@@ -80,34 +159,39 @@ const MechanicalRoller: React.FC<MechanicalRollerProps> = ({ value, options, onC
       <button
         type="button"
         onClick={handleNext}
-        className="px-2.5 py-1.5 bg-stone-900 hover:bg-red-950/80 hover:text-red-400 text-stone-400 border-l border-stone-800 transition text-xs font-bold select-none active:scale-95"
+        className="px-2.5 py-1.5 bg-stone-900 hover:bg-amber-500/20 hover:text-amber-400 text-stone-400 border-l border-stone-800 rounded-r transition text-xs font-bold select-none active:scale-95"
         title={t('ui.mech.next')}
       >
         ▶
       </button>
 
-      {isOpen && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
-          <div className="absolute left-0 right-0 top-full mt-1 bg-stone-950 border border-stone-700 rounded shadow-2xl z-50 max-h-48 overflow-y-auto">
-            {options.map((opt) => (
-              <div
-                key={opt.value}
-                onClick={() => {
-                  onChange(opt.value);
-                  setIsOpen(false);
-                }}
-                className={`px-3 py-2 text-xs cursor-pointer transition border-b border-stone-900 last:border-0 ${
-                  opt.value === value 
-                    ? "bg-red-950/80 text-red-300 font-bold border-l-2 border-red-500" 
-                    : "text-stone-300 hover:bg-stone-900 hover:text-amber-300"
-                }`}
-              >
-                {opt.label}
-              </div>
-            ))}
-          </div>
-        </>
+      {isOpen && menu && createPortal(
+        <div
+          ref={listRef}
+          role="listbox"
+          style={{ left: menu.left, width: menu.width, top: menu.top, bottom: menu.bottom, maxHeight: menu.maxHeight }}
+          className="fixed z-[80] bg-stone-950 border border-stone-700 rounded shadow-2xl overflow-y-auto"
+        >
+          {options.map((opt) => (
+            <div
+              key={opt.value}
+              role="option"
+              aria-selected={opt.value === value}
+              onClick={() => {
+                onChange(opt.value);
+                setIsOpen(false);
+              }}
+              className={`px-3 py-2 text-xs cursor-pointer transition border-b border-stone-900 last:border-0 ${
+                opt.value === value 
+                  ? "bg-amber-500/15 text-amber-300 font-bold border-l-2 border-amber-500" 
+                  : "text-stone-300 hover:bg-stone-900 hover:text-amber-300"
+              }`}
+            >
+              {opt.label}
+            </div>
+          ))}
+        </div>,
+        document.body,
       )}
     </div>
   );
@@ -119,6 +203,9 @@ export default function App() {
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   const [imageSrc, setImageSrc] = useState<string>('');
+  const [imageName, setImageName] = useState<string>('');
+  const [imageNameSaved, setImageNameSaved] = useState<boolean>(false);
+  const [dragOver, setDragOver] = useState<boolean>(false);
   const [originalImage, setOriginalImage] = useState<HTMLImageElement | null>(null);
   const [hydrated, setHydrated] = useState<boolean>(false);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -184,6 +271,27 @@ export default function App() {
   const [exportFileName, setExportFileName] = useState<string>('zer0lab_master');
   const [exportFormat, setExportFormat] = useState<string>('image/jpeg');
   const [exportQuality, setExportQuality] = useState<number>(92);
+
+  // Chiusura modali: Esc e click sullo sfondo (comportamento atteso su desktop).
+  const closeModals = () => {
+    setIsHelpOpen(false);
+    setIsProjectOpen(false);
+    setIsVaultOpen(false);
+    setIsExportOpen(false);
+    setIsFixOpen(false);
+    setShowVideoDatamosh(false);
+  };
+  const closeOnBackdrop = (close: () => void) => (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target === e.currentTarget) close();
+  };
+
+  useEffect(() => {
+    const anyOpen = isHelpOpen || isProjectOpen || isVaultOpen || isExportOpen || isFixOpen || showVideoDatamosh;
+    if (!anyOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeModals(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isHelpOpen, isProjectOpen, isVaultOpen, isExportOpen, isFixOpen, showVideoDatamosh]);
   
   const [zoomLevel, setZoomLevel] = useState<number>(100);
   const devEnabled = dev.enabled;
@@ -216,6 +324,13 @@ export default function App() {
 
   const [histogramData, setHistogramData] = useState<{r: number[], g: number[], b: number[]} | null>(null);
   const [vaultNotice, setVaultNotice] = useState<{ type: 'success' | 'warning' | 'error'; message: string } | null>(null);
+
+  // I messaggi non devono restare per sempre: spariscono da soli.
+  useEffect(() => {
+    if (!vaultNotice) return;
+    const timer = setTimeout(() => setVaultNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [vaultNotice]);
   const [panOffset, setPanOffset] = useState<{ x: number, y: number }>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const dragStart = useRef<{ x: number, y: number }>({ x: 0, y: 0 });
@@ -247,7 +362,11 @@ export default function App() {
     img.src = imageSrc;
     img.onload = () => setOriginalImage(img);
     img.onerror = () => {
-      if (imageSrc !== '/default_cat.jpg') setImageSource('/default_cat.jpg');
+      if (imageSrc !== '/default_cat.jpg') {
+        setImageSource('/default_cat.jpg');
+        setImageName('');
+        setImageNameSaved(false);
+      }
     };
   }, [imageSrc]);
 
@@ -267,14 +386,18 @@ export default function App() {
           };
           const url = URL.createObjectURL(saved.image);
           setImageSrc(url);
+          setImageName('');
+          setImageNameSaved(true);
           dispatch({ type: 'reset', state: restored });
           setSaveStatus('saved');
         } else {
           setImageSrc('/default_cat.jpg');
+          setImageName('');
+          setImageNameSaved(false);
         }
       } catch (e) {
         console.error('[zer0lab] ripristino progetto fallito:', e);
-        if (!cancelled) setImageSrc('/default_cat.jpg');
+        if (!cancelled) { setImageSrc('/default_cat.jpg'); setImageName(''); setImageNameSaved(false); }
       } finally {
         if (!cancelled) setHydrated(true);
       }
@@ -342,13 +465,27 @@ export default function App() {
     setHistogramData(computeHistogram(canvas));
   }, [originalImage, stack, dev, previewScale, vaultPayload]);
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const loadImageFile = (file: File) => {
+    const looksLikeImage =
+      file.type.startsWith('image/') ||
+      (!file.type && /\.(jpe?g|png|webp|gif|bmp|avif|tiff?)$/i.test(file.name));
+    if (!looksLikeImage) {
+      setVaultNotice({ type: 'error', message: t('msg.notAnImage') });
+      return;
+    }
     const url = URL.createObjectURL(file);
     setImageSource(url);
+    setImageName(file.name);
+    setImageNameSaved(false);
     setPanOffset({ x: 0, y: 0 });
     setZoomLevel(100);
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    loadImageFile(file);
   };
 
   const addLayer = () => {
@@ -384,7 +521,9 @@ export default function App() {
 
   const moveLayer = (index: number, direction: 'up' | 'down', e: React.MouseEvent) => {
     e.stopPropagation();
-    const targetIdx = direction === 'up' ? index - 1 : index + 1;
+    // La lista mostra in cima il layer che sta sopra: "su" = più avanti
+    // nell'array, che è anche l'ordine di compositing (l'ultimo copre).
+    const targetIdx = direction === 'up' ? index + 1 : index - 1;
     if (targetIdx < 0 || targetIdx >= stack.length) return;
     const copy = [...stack];
     const temp = copy[index];
@@ -479,6 +618,13 @@ export default function App() {
     setPresetNameInput('');
   };
 
+  const deleteCustomPreset = (name: string) => {
+    const updated = { ...savedPresets };
+    delete updated[name];
+    setSavedPresets(updated);
+    localStorage.setItem('zer0lab_custom_presets', JSON.stringify(updated));
+  };
+
   const readPristineCanvas = (img: HTMLImageElement) => {
     const c = document.createElement('canvas');
     c.width = img.width;
@@ -570,6 +716,8 @@ export default function App() {
     setPanOffset({ x: 0, y: 0 });
     setZoomLevel(100);
     setImageSource('/default_cat.jpg');
+    setImageName('');
+    setImageNameSaved(false);
     setSaveStatus('saved');
     setIsProjectOpen(false);
   };
@@ -631,6 +779,10 @@ export default function App() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    await importProjectFile(file);
+  };
+
+  const importProjectFile = async (file: File) => {
     try {
       const data = JSON.parse(await file.text());
       if (data?.schema !== 1 || typeof data.image !== 'string' || !data.editor) {
@@ -646,6 +798,8 @@ export default function App() {
       };
       const url = URL.createObjectURL(blob);
       setImageSource(url);
+      setImageName(file.name.replace(/\.z0lab$/i, ''));
+      setImageNameSaved(false);
       dispatch({ type: 'reset', state: restored });
       imageBlobRef.current = { src: url, blob };
       await saveProjectImage(blob);
@@ -742,7 +896,26 @@ export default function App() {
   const headerBtn = 'h-7 flex items-center justify-center gap-1 rounded border px-2 text-[11px] font-semibold transition bg-stone-800 border-stone-700 text-stone-300 hover:bg-stone-700';
 
   return (
-    <div className="flex h-screen font-mono select-none overflow-hidden bg-stone-950 text-stone-100">
+    <div
+      className="flex h-screen font-mono select-none overflow-hidden bg-stone-950 text-stone-100"
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return;
+        e.preventDefault();
+        if (!dragOver) setDragOver(true);
+      }}
+      onDragLeave={(e) => {
+        const next = e.relatedTarget as Node | null;
+        if (!next || !e.currentTarget.contains(next)) setDragOver(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragOver(false);
+        const file = e.dataTransfer.files?.[0];
+        if (!file) return;
+        if (/\.z0lab$/i.test(file.name)) void importProjectFile(file);
+        else loadImageFile(file);
+      }}
+    >
       
       {/* SIDEBAR: STACK & CONTROLS */}
       <aside className="w-[440px] border-r flex flex-col z-10 shrink-0 overflow-x-hidden box-border bg-stone-900 border-stone-800">
@@ -752,7 +925,7 @@ export default function App() {
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span className="w-3 h-3 rounded-full animate-pulse shrink-0 bg-amber-500"></span>
-              <h1 className="font-bold text-sm tracking-wider truncate">ZER0LAB <span className="text-xs font-normal text-amber-500">v1.1.5 DEVELOP</span></h1>
+              <h1 className="font-bold text-sm tracking-wider truncate">ZER0LAB <span className="text-xs font-normal text-amber-500">v{__APP_VERSION__}{import.meta.env.DEV ? ' DEV' : ''}</span></h1>
             </div>
             <span className={`text-[10px] font-mono shrink-0 ${saveStatus === 'error' ? 'text-red-400' : saveStatus === 'saving' ? 'text-amber-400' : 'text-stone-500'}`}>
               {saveStatus === 'saving' ? t('ui.save.saving') : saveStatus === 'error' ? t('ui.save.error') : saveStatus === 'saved' ? t('ui.save.saved') : ''}
@@ -784,20 +957,28 @@ export default function App() {
               </button>
             ))}
             {Object.keys(savedPresets).map(name => (
-              <button 
-                key={name}
-                onClick={() => applyPreset(savedPresets[name])}
-                className="px-2 py-1 rounded text-xs border transition bg-stone-800 hover:bg-cyan-500/20 hover:border-cyan-500/50 hover:text-cyan-300 text-stone-300 border-stone-700"
-                title={t('ui.presets.personal')}
-              >
-                ★ {name}
-              </button>
+              <span key={name} className="inline-flex items-stretch rounded border border-stone-700 bg-stone-800 overflow-hidden">
+                <button
+                  onClick={() => applyPreset(savedPresets[name])}
+                  className="px-2 py-1 text-xs transition hover:bg-cyan-500/20 hover:text-cyan-300 text-stone-300"
+                  title={t('ui.presets.personal')}
+                >
+                  ★ {name}
+                </button>
+                <button
+                  onClick={() => deleteCustomPreset(name)}
+                  className="px-1.5 text-[10px] border-l border-stone-700 text-stone-500 hover:bg-red-500/20 hover:text-red-400 transition"
+                  title={t('ui.presets.delete')}
+                >
+                  ✕
+                </button>
+              </span>
             ))}
           </div>
         </div>
 
         {/* SCROLLABLE STACK & PARAMS */}
-        <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-5">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 flex flex-col gap-5">
 
           {/* ADJUSTMENTS (Camera Oscura) */}
           <div className="bg-stone-950/70 border border-stone-800 rounded-lg p-3 flex flex-col gap-3">
@@ -925,11 +1106,18 @@ export default function App() {
               <span className="text-xs font-bold uppercase tracking-wider text-stone-400 flex items-center gap-1.5">
                 <Layers size={14} className="text-amber-500" /> {t('ui.stack.title')}
               </span>
-              <span className="text-[10px] text-stone-500">{t('ui.stack.count', { n: stack.length })}</span>
+              <span className="text-[10px] text-stone-500">{stack.length === 1 ? t('ui.stack.countOne', { n: 1 }) : t('ui.stack.count', { n: stack.length })}</span>
             </div>
 
+            {stack.length === 0 && (
+              <div className="rounded border border-dashed border-stone-700 bg-stone-950/40 px-3 py-4 text-[11px] text-stone-500 leading-relaxed">
+                {t('ui.stack.empty')}
+              </div>
+            )}
+
             <div className="flex flex-col gap-1.5">
-              {stack.map((item, idx) => {
+              {[...stack].reverse().map((item, listIdx) => {
+                const idx = stack.length - 1 - listIdx;
                 const def = effectsRegistry[item.effectId];
                 const isSelected = item.instanceId === selectedInstanceId;
                 return (
@@ -964,7 +1152,7 @@ export default function App() {
                     <div className="flex items-center gap-1 shrink-0">
                       <button 
                         onClick={(e) => moveLayer(idx, 'up', e)}
-                        disabled={idx === 0}
+                        disabled={idx === stack.length - 1}
                         className="p-1 hover:bg-stone-800 text-stone-400 hover:text-stone-200 disabled:opacity-30 rounded transition"
                         title={t('ui.layer.up')}
                       >
@@ -972,7 +1160,7 @@ export default function App() {
                       </button>
                       <button 
                         onClick={(e) => moveLayer(idx, 'down', e)}
-                        disabled={idx === stack.length - 1}
+                        disabled={idx === 0}
                         className="p-1 hover:bg-stone-800 text-stone-400 hover:text-stone-200 disabled:opacity-30 rounded transition"
                         title={t('ui.layer.down')}
                       >
@@ -1018,11 +1206,12 @@ export default function App() {
           {/* SELECTED LAYER PARAMETERS & BLEND / OPACITY */}
           {selectedItem && selectedEffectDef ? (
             <div className="flex flex-col gap-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-amber-500 flex items-center gap-1.5">
-                  <Sliders size={14} /> {t('ui.params.title', { name: selectedEffectDef.nameKey ? t(selectedEffectDef.nameKey, undefined, selectedEffectDef.name) : selectedEffectDef.name })}
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0 text-xs font-bold uppercase tracking-wider text-amber-500 flex items-center gap-1.5" title={selectedEffectDef.nameKey ? t(selectedEffectDef.nameKey, undefined, selectedEffectDef.name) : selectedEffectDef.name}>
+                  <Sliders size={14} className="shrink-0" />
+                  <span className="truncate">{t('ui.params.title', { name: selectedEffectDef.nameKey ? t(selectedEffectDef.nameKey, undefined, selectedEffectDef.name) : selectedEffectDef.name })}</span>
                 </span>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 shrink-0">
                   <button
                     onClick={handleExportIsf}
                     disabled={!GPU_EFFECTS[selectedEffectDef.id]}
@@ -1279,6 +1468,15 @@ export default function App() {
 
         {/* BOTTOM ZOOM & VIEWPORT BAR */}
         <div className="absolute bottom-4 z-10 backdrop-blur border rounded-full px-4 py-2 flex items-center gap-4 text-xs shadow-xl bg-stone-900/90 border-stone-800">
+          <div className="flex items-center gap-2 min-w-0 max-w-[240px]">
+            <span className="text-[10px] text-stone-400 truncate" title={imageNameSaved ? t('ui.image.saved') : imageName || t('ui.image.demo')}>
+              {imageNameSaved ? t('ui.image.saved') : imageName || t('ui.image.demo')}
+            </span>
+            {originalImage && (
+              <span className="text-[10px] text-stone-600 shrink-0">{originalImage.width}×{originalImage.height}</span>
+            )}
+          </div>
+          <div className="w-px h-4 bg-stone-700"></div>
           <div className="flex items-center gap-2">
             <button 
               onClick={() => setZoomLevel(Math.max(25, zoomLevel - 25))}
@@ -1342,7 +1540,7 @@ export default function App() {
 
       {/* VAULT MODAL */}
       {isVaultOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div onClick={closeOnBackdrop(() => setIsVaultOpen(false))} className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-lg rounded-xl border p-6 shadow-2xl bg-stone-900 border-stone-800 text-stone-100">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold flex items-center gap-2">🕵️ {t('vault.title')}</h2>
@@ -1496,7 +1694,7 @@ export default function App() {
       )}
       
       {isHelpOpen && (
-        <div className="fixed inset-0 bg-stone-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div onClick={closeOnBackdrop(() => setIsHelpOpen(false))} className="fixed inset-0 bg-stone-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="rounded-xl max-w-lg w-full p-6 flex flex-col gap-4 shadow-2xl border bg-stone-900 border-stone-800">
             <div className="flex items-center justify-between border-b border-stone-800 pb-3">
               <h3 className="font-bold text-stone-100 flex items-center gap-2">
@@ -1510,6 +1708,19 @@ export default function App() {
               <p>
                 <strong className="text-amber-400">Zer0lab</strong> {t('help.intro')}
               </p>
+              <div>
+                <strong className="text-stone-100 block mb-1">{t('help.use.title')}</strong>
+                {t('help.use.body')}
+              </div>
+              <div>
+                <strong className="text-stone-100 block mb-1">{t('help.save.title')}</strong>
+                {t('help.save.body')}
+              </div>
+              <div>
+                <strong className="text-stone-100 block mb-1">{t('help.extra.title')}</strong>
+                {t('help.extra.body')}
+              </div>
+              <div className="border-t border-stone-800 pt-3"></div>
               <div>
                 <strong className="text-stone-100 block mb-1">{t('help.1.title')}</strong>
                 {t('help.1.body')}
@@ -1536,7 +1747,7 @@ export default function App() {
       )}
 
       {isProjectOpen && (
-        <div className="fixed inset-0 bg-stone-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div onClick={closeOnBackdrop(() => setIsProjectOpen(false))} className="fixed inset-0 bg-stone-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="rounded-xl max-w-md w-full p-6 flex flex-col gap-4 shadow-2xl border bg-stone-900 border-stone-800">
             <div className="flex items-center justify-between border-b border-stone-800 pb-3">
               <h3 className="font-bold text-stone-100 flex items-center gap-2">
@@ -1587,7 +1798,7 @@ export default function App() {
       )}
 
       {isFixOpen && (
-        <div className="fixed inset-0 bg-stone-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div onClick={closeOnBackdrop(() => setIsFixOpen(false))} className="fixed inset-0 bg-stone-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="rounded-xl max-w-md w-full p-6 flex flex-col gap-4 shadow-2xl border bg-stone-900 border-stone-800">
             <div className="flex items-center justify-between border-b border-stone-800 pb-3">
               <h3 className="font-bold text-stone-100 flex items-center gap-2">
@@ -1618,7 +1829,7 @@ export default function App() {
 
       {/* EXPORT MODAL */}
       {isExportOpen && (
-        <div className="fixed inset-0 bg-stone-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div onClick={closeOnBackdrop(() => setIsExportOpen(false))} className="fixed inset-0 bg-stone-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="rounded-xl max-w-md w-full p-6 flex flex-col gap-5 shadow-2xl border bg-stone-900 border-stone-800">
             <div className="flex items-center justify-between border-b border-stone-800 pb-3">
               <h3 className="font-bold text-stone-100 flex items-center gap-2">
@@ -1704,8 +1915,18 @@ export default function App() {
 
 
       {/* VAULT NOTICE TOAST BANNER */}
+      {dragOver && (
+        <div className="pointer-events-none fixed inset-0 z-[90] bg-stone-950/85 backdrop-blur-sm flex items-center justify-center">
+          <div className="border-2 border-dashed border-amber-500/80 rounded-2xl px-12 py-10 text-center flex flex-col items-center gap-2 shadow-2xl">
+            <Upload size={28} className="text-amber-400" />
+            <div className="text-sm font-bold text-amber-300 uppercase tracking-widest">{t('ui.drop.title')}</div>
+            <div className="text-xs text-stone-400">{t('ui.drop.hint')}</div>
+          </div>
+        </div>
+      )}
+
       {vaultNotice && (
-        <div className="absolute bottom-6 right-6 z-50 max-w-md border-2 shadow-2xl rounded-lg p-4 flex flex-col gap-2 font-mono text-xs animate-bounce-once bg-stone-900 border-amber-500/80">
+        <div className="absolute bottom-24 right-6 z-50 max-w-md border-2 shadow-2xl rounded-lg p-4 flex flex-col gap-2 font-mono text-xs animate-bounce-once bg-stone-900 border-amber-500/80">
           <div className="flex items-center justify-between border-b border-stone-800 pb-2">
             <span className={`font-bold uppercase tracking-wider flex items-center gap-1.5 ${
               vaultNotice.type === 'success' ? 'text-emerald-400' :

@@ -1,6 +1,8 @@
 import React, { useRef, useEffect, useState } from 'react';
+import { t, useLang } from '../i18n';
 
 export const VideoDatamosh: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  useLang(); // sottoscrizione: la lingua cambia anche dentro il lab video
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -11,7 +13,7 @@ export const VideoDatamosh: React.FC<{ onClose: () => void }> = ({ onClose }) =>
   const [videoDuration, setVideoDuration] = useState<number>(0);
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [isLoaded, setIsLoaded] = useState<boolean>(false);
-  const [fileName, setFileName] = useState<string>('Nessun video caricato');
+  const [fileName, setFileName] = useState<string>('');
   
   const prevFrameCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -146,7 +148,7 @@ export const VideoDatamosh: React.FC<{ onClose: () => void }> = ({ onClose }) =>
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-stone-950/95 flex flex-col items-center justify-center p-6 text-stone-100 font-mono">
+    <div className="fixed inset-0 z-50 bg-stone-950 flex flex-col items-center justify-center p-6 text-stone-100 font-mono">
       <div className="w-full max-w-5xl flex items-center justify-between mb-4 border-b border-stone-800 pb-3">
         <div className="flex items-center gap-3">
           <span className="px-2.5 py-1 bg-red-600/20 text-red-400 border border-red-500/40 text-xs font-bold tracking-widest uppercase rounded">
@@ -158,7 +160,7 @@ export const VideoDatamosh: React.FC<{ onClose: () => void }> = ({ onClose }) =>
           onClick={onClose}
           className="px-4 py-1.5 bg-stone-800 hover:bg-stone-700 text-stone-300 rounded text-xs transition"
         >
-          ✕ Chiudi / Torna allo Statico
+          ✕ {t('video.close')}
         </button>
       </div>
 
@@ -168,9 +170,9 @@ export const VideoDatamosh: React.FC<{ onClose: () => void }> = ({ onClose }) =>
           
           {/* Status / Loaded bar */}
           <div className="absolute top-3 left-3 right-3 flex items-center justify-between bg-stone-950/80 px-3 py-1.5 rounded border border-stone-800 text-[11px] text-stone-300">
-            <span className="truncate max-w-[280px]">📄 {fileName}</span>
+            <span className="truncate max-w-[280px]">📄 {fileName || t('video.noFile')}</span>
             <span className="text-amber-400 font-bold">
-              {isLoaded ? `Pronto (${videoDuration.toFixed(1)}s)` : 'Caricamento / In attesa...'}
+              {isLoaded ? t('video.ready', { s: videoDuration.toFixed(1) }) : t('video.loading')}
             </span>
           </div>
 
@@ -206,10 +208,10 @@ export const VideoDatamosh: React.FC<{ onClose: () => void }> = ({ onClose }) =>
               </div>
               <p className="text-xs font-mono text-amber-400/90 tracking-widest mb-1">// BUFFER_EMPTY: WAITING FOR STREAM</p>
               <p className="text-[11px] text-stone-400 font-mono max-w-sm mb-6 leading-relaxed">
-                Nessun flusso video attivo o in fase di decodifica. Carica un file MP4 locale o seleziona una sorgente per attivare il Datamosh Lab.
+                {t('video.emptyBody')}
               </p>
               <label className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs uppercase tracking-wider rounded cursor-pointer transition shadow-lg shadow-amber-500/10 flex items-center gap-2">
-                📁 Carica Video MP4 Locale
+                📁 {t('video.loadLocal')}
                 <input type="file" accept="video/*" onChange={handleVideoUpload} className="hidden" />
               </label>
             </div>
@@ -221,6 +223,7 @@ export const VideoDatamosh: React.FC<{ onClose: () => void }> = ({ onClose }) =>
           />
 
           {/* Timeline & Play Controls */}
+          {isLoaded && (
           <div className="mt-4 w-full flex flex-col gap-2 bg-stone-950/60 p-3 rounded border border-stone-800">
             <div className="flex items-center justify-between text-xs text-stone-400 px-1">
               <span>{currentTime.toFixed(1)}s</span>
@@ -230,16 +233,16 @@ export const VideoDatamosh: React.FC<{ onClose: () => void }> = ({ onClose }) =>
               <button
                 onClick={() => handleJumpTo(0)}
                 className="px-2.5 py-1 bg-stone-800 hover:bg-stone-700 text-stone-300 rounded text-[11px] transition"
-                title="Vai all'Inizio"
+                title={t('video.start')}
               >
-                ⏮ Inizio
+                ⏮ {t('video.start')}
               </button>
               <button
                 onClick={() => handleSeek(-5)}
                 className="px-2.5 py-1 bg-stone-800 hover:bg-stone-700 text-stone-300 rounded text-[11px] transition"
-                title="Indietro 5s"
+                title={t('video.back')}
               >
-                ⏪ -5s
+                ⏪ {t('video.back')}
               </button>
               <button
                 onClick={() => {
@@ -253,40 +256,41 @@ export const VideoDatamosh: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                 }}
                 className="px-5 py-1.5 bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase tracking-widest rounded transition shadow-lg"
               >
-                {isPlaying ? '⏸ Pausa' : '▶ Play / Mosh'}
+                {isPlaying ? '⏸ ' + t('video.pause') : '▶ ' + t('video.play')}
               </button>
               <button
                 onClick={() => handleSeek(5)}
                 className="px-2.5 py-1 bg-stone-800 hover:bg-stone-700 text-stone-300 rounded text-[11px] transition"
-                title="Avanti 5s"
+                title={t('video.fwd')}
               >
-                +5s ⏩
+                {t('video.fwd')} ⏩
               </button>
               <button
                 onClick={() => handleJumpTo(videoDuration)}
                 className="px-2.5 py-1 bg-stone-800 hover:bg-stone-700 text-stone-300 rounded text-[11px] transition"
-                title="Vai alla Fine"
+                title={t('video.end')}
               >
-                Fine ⏭
+                {t('video.end')} ⏭
               </button>
             </div>
 
             <div className="flex items-center justify-between pt-2 border-t border-stone-800/80">
               <label className="px-3 py-1.5 bg-stone-800 hover:bg-stone-700 text-amber-400 text-xs rounded cursor-pointer transition flex items-center gap-1.5 font-semibold">
-                📁 Carica Video MP4
+                📁 {t('video.change')}
                 <input type="file" accept="video/*" onChange={handleVideoUpload} className="hidden" />
               </label>
-              <span className="text-[10px] text-stone-500">Zero sbattimenti, puro datamosh intuitivo.</span>
+              <span className="text-[10px] text-stone-500">{t('video.tagline')}</span>
             </div>
           </div>
+          )}
 
         </div>
 
         {/* Datamosh Controls Sidebar */}
         <div className="bg-stone-900 border border-stone-800 rounded-lg p-5 flex flex-col gap-5 overflow-y-auto">
           <div className="border-b border-stone-800 pb-3">
-            <h3 className="text-xs font-bold tracking-widest text-red-400 uppercase">Parametri Datamosh</h3>
-            <p className="text-[11px] text-stone-400 mt-1">Manipolazione flussi e pixel melting in tempo reale.</p>
+            <h3 className="text-xs font-bold tracking-widest text-red-400 uppercase">{t('video.params')}</h3>
+            <p className="text-[11px] text-stone-400 mt-1">{t('video.paramsBody')}</p>
           </div>
 
           <div className="flex items-center justify-between">
@@ -333,7 +337,7 @@ export const VideoDatamosh: React.FC<{ onClose: () => void }> = ({ onClose }) =>
 
           <div className="mt-auto pt-4 border-t border-stone-800">
             <p className="text-[10px] text-stone-500 leading-relaxed">
-              Zer0lab Vol. 1 Video Engine v0.2 • Addio alle complicate interfacce del 2021: qui il datamosh si comanda al volo.
+              {t('video.footer')}
             </p>
           </div>
         </div>
