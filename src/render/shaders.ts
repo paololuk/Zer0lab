@@ -219,8 +219,9 @@ void main() {
   float th = u_threshold;
   bool inv = u_invert > 0.5;
   float v = (mag < th) ? (inv ? 255.0 : 0.0) : (inv ? 0.0 : min(255.0, mag));
-  vec3 col = inv ? vec3(v) : vec3(255.0, 217.0, 40.0) * (v / 255.0);
-  fragColor = vec4(col / 255.0, 1.0);
+  // u_color arriva già normalizzato 0..1; v è 0..255.
+  vec3 col = inv ? vec3(v / 255.0) : u_color * (v / 255.0);
+  fragColor = vec4(col, 1.0);
 }`,
       /* glsl */ `
 void main() {

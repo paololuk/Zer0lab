@@ -13,7 +13,7 @@ export const edgeEffect: EffectDefinition = {
       min: 0,
       max: 200,
       step: 1,
-      default: 30
+      default: 60
     },
     invert: {
       id: 'invert',
@@ -30,12 +30,27 @@ export const edgeEffect: EffectDefinition = {
       step: 1,
       default: 2,
       unit: 'px'
+    },
+    color: {
+      id: 'color',
+      label: 'Edge Color',
+      type: 'string',
+      default: '#ffd928'
     }
   },
   apply: (ctx, width, height, params) => {
-    const threshold = Number(params.threshold) || 30;
+    const threshold = Number(params.threshold) || 60;
     const invert = Boolean(params.invert);
     const glow = Number(params.glow) || 2;
+    const hex = String(params.color ?? '#ffd928');
+    const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex);
+    let er = 255, eg = 217, eb = 40;
+    if (m) {
+      let h = m[1];
+      if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+      const n = parseInt(h, 16);
+      er = (n >> 16) & 255; eg = (n >> 8) & 255; eb = n & 255;
+    }
 
     const imgData = ctx.getImageData(0, 0, width, height);
     const src = imgData.data;
@@ -92,9 +107,9 @@ export const edgeEffect: EffectDefinition = {
           dst[outIdx + 2] = magnitude; // B
         } else {
           const k = magnitude / 255;
-          dst[outIdx] = Math.round(255 * k);      // R
-          dst[outIdx + 1] = Math.round(217 * k);  // G
-          dst[outIdx + 2] = Math.round(40 * k);   // B
+          dst[outIdx] = Math.round(er * k);       // R
+          dst[outIdx + 1] = Math.round(eg * k);   // G
+          dst[outIdx + 2] = Math.round(eb * k);   // B
         }
         dst[outIdx + 3] = 255;         // Alpha
       }
