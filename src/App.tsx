@@ -79,13 +79,19 @@ const MechanicalRoller: React.FC<MechanicalRollerProps> = ({ value, options, onC
     const spaceAbove = r.top - gap - 8;
     const wanted = Math.min(320, options.length * 32 + 8);
     const below = spaceBelow >= Math.min(wanted, 260) || spaceBelow >= spaceAbove;
-    setMenu({
+    const next: RollerMenu = {
       left: Math.min(r.left, window.innerWidth - r.width - 8),
       width: r.width,
       top: below ? r.bottom + gap : undefined,
       bottom: below ? undefined : window.innerHeight - r.top + gap,
       maxHeight: Math.max(96, Math.min(wanted, below ? spaceBelow : spaceAbove)),
-    });
+    };
+    // Non aggiornare se la geometria è identica: ogni setMenu faceva ripartire
+    // l'effetto che riporta la lista sulla voce selezionata, impedendo lo scroll.
+    setMenu((prev) => (prev
+      && prev.left === next.left && prev.width === next.width
+      && prev.top === next.top && prev.bottom === next.bottom
+      && prev.maxHeight === next.maxHeight ? prev : next));
   }, [options.length]);
 
   React.useLayoutEffect(() => {
@@ -112,12 +118,13 @@ const MechanicalRoller: React.FC<MechanicalRollerProps> = ({ value, options, onC
     };
   }, [isOpen, placeMenu]);
 
-  // Porta in vista la voce corrente quando la lista si apre.
+  // Porta in vista la voce corrente quando la lista si apre. Non deve
+  // rilanciarsi mentre l'utente scorre (o la lista torna in cima).
   React.useLayoutEffect(() => {
     if (!isOpen) return;
     const el = listRef.current?.querySelector('[aria-selected="true"]') as HTMLElement | null;
     el?.scrollIntoView({ block: 'nearest' });
-  }, [isOpen, menu]);
+  }, [isOpen]);
 
   return (
     <div ref={rootRef} className={`relative flex min-w-0 items-center bg-stone-950 border border-stone-700 rounded shadow-inner font-mono ${className}`}>

@@ -157,6 +157,24 @@ test('rotella su uno slider: cambia il valore e non scorre la sidebar', async ({
   expect(scrollTop).toBe(0);
 });
 
+test('blend: la lista scorre fino a Invert', async ({ page }) => {
+  await page.getByRole('button', { name: 'Aggiungi' }).click();
+  await page.evaluate(() => {
+    const s = document.querySelector('aside .overflow-y-auto');
+    if (s) s.scrollTop = s.scrollHeight;
+  });
+
+  const roller = page.locator('aside [aria-haspopup=listbox]').last();
+  await roller.click();
+  const list = page.locator('[role=listbox]');
+  const box = (await list.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 400);
+
+  await page.getByRole('option', { name: 'Invert' }).click();
+  await expect(page.getByText(/invert/i).first()).toBeVisible();
+});
+
 test('preset personali: salva ed elimina', async ({ page }) => {
   await page.getByRole('button', { name: 'Cinematic Amber Sunset' }).click();
   await page.evaluate(() => {
