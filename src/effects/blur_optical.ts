@@ -11,7 +11,7 @@ export const blurOpticalEffect: EffectDefinition = {
       label: 'Gaussian Softness',
       type: 'slider',
       min: 0,
-      max: 20,
+      max: 100,
       step: 1,
       default: 4,
       unit: 'px'
@@ -74,19 +74,38 @@ export const blurOpticalEffect: EffectDefinition = {
 
     // 1. Gaussian Softness
     if (blurRadius > 0) {
-      const imgData = ctx.getImageData(0, 0, width, height);
-      ctx.save();
-      ctx.filter = 'blur(' + blurRadius + 'px)';
-      ctx.clearRect(0, 0, width, height);
-      const tempCanvas = document.createElement('canvas');
-      tempCanvas.width = width;
-      tempCanvas.height = height;
-      const tCtx = tempCanvas.getContext('2d');
-      if (tCtx) {
-        tCtx.putImageData(imgData, 0, 0);
-        ctx.drawImage(tempCanvas, 0, 0);
+      const src = document.createElement('canvas');
+      src.width = width;
+      src.height = height;
+      src.getContext('2d')!.putImageData(ctx.getImageData(0, 0, width, height), 0, 0);
+
+      // Il blur CSS sfuma anche verso il trasparente: senza riempimento i bordi
+      // si scuriscono (molto visibile con raggi alti). Replichiamo i pixel del
+      // bordo in un canvas più grande e poi ritagliamo al centro.
+      const pad = Math.ceil(blurRadius * 3);
+      const tw = width + pad * 2;
+      const th = height + pad * 2;
+      const tmp = document.createElement('canvas');
+      tmp.width = tw;
+      tmp.height = th;
+      const tctx = tmp.getContext('2d');
+      if (tctx) {
+        tctx.drawImage(src, pad, pad);
+        tctx.drawImage(src, 0, 0, 1, height, 0, pad, pad, height);
+        tctx.drawImage(src, width - 1, 0, 1, height, tw - pad, pad, pad, height);
+        tctx.drawImage(src, 0, 0, width, 1, pad, 0, width, pad);
+        tctx.drawImage(src, 0, height - 1, width, 1, pad, th - pad, width, pad);
+        tctx.drawImage(src, 0, 0, 1, 1, 0, 0, pad, pad);
+        tctx.drawImage(src, width - 1, 0, 1, 1, tw - pad, 0, pad, pad);
+        tctx.drawImage(src, 0, height - 1, 1, 1, 0, th - pad, pad, pad);
+        tctx.drawImage(src, width - 1, height - 1, 1, 1, tw - pad, th - pad, pad, pad);
+
+        ctx.save();
+        ctx.filter = 'blur(' + blurRadius + 'px)';
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(tmp, -pad, -pad);
+        ctx.restore();
       }
-      ctx.restore();
     }
 
     // 2. Motion Blur (Directional Trail)

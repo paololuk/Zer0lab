@@ -508,14 +508,19 @@ void main() {
   vec3 c0 = texture(u_img, vUv).rgb;
   if (u_blurRadius <= 0.0) { fragColor = vec4(c0, 1.0); return; }
   float sigma = max(u_blurRadius, 0.5);
-  float rr = min(ceil(sigma * 3.0), 48.0);
+  // Passo adattivo: fino a sigma 8 il kernel è esatto a 1 px, sopra si
+  // campiona a passi più larghi (49 tap coprono sempre +-3 sigma) così anche
+  // un blur da 100 px resta una singola passata veloce.
+  float stepPx = max(1.0, sigma / 16.0);
+  float reach = sigma * 3.0;
   float x = vUv.x * resolution.x;
   float y = (1.0 - vUv.y) * resolution.y;
   vec3 sum = vec3(0.0); float wsum = 0.0;
-  for (int d = -48; d <= 48; d++) {
-    if (abs(float(d)) > rr) continue;
-    float w = exp(-float(d * d) / (2.0 * sigma * sigma));
-    float px = clamp(x + float(d), 0.5, resolution.x - 0.5);
+  for (int i = -48; i <= 48; i++) {
+    float d = float(i) * stepPx;
+    if (abs(d) > reach) continue;
+    float w = exp(-(d * d) / (2.0 * sigma * sigma));
+    float px = clamp(x + d, 0.5, resolution.x - 0.5);
     sum += texture(u_img, vec2(px / resolution.x, 1.0 - y / resolution.y)).rgb * w;
     wsum += w;
   }
@@ -526,14 +531,16 @@ void main() {
   vec3 c0 = texture(u_img, vUv).rgb;
   if (u_blurRadius <= 0.0) { fragColor = vec4(c0, 1.0); return; }
   float sigma = max(u_blurRadius, 0.5);
-  float rr = min(ceil(sigma * 3.0), 48.0);
+  float stepPx = max(1.0, sigma / 16.0);
+  float reach = sigma * 3.0;
   float x = vUv.x * resolution.x;
   float y = (1.0 - vUv.y) * resolution.y;
   vec3 sum = vec3(0.0); float wsum = 0.0;
-  for (int d = -48; d <= 48; d++) {
-    if (abs(float(d)) > rr) continue;
-    float w = exp(-float(d * d) / (2.0 * sigma * sigma));
-    float py = clamp(y + float(d), 0.5, resolution.y - 0.5);
+  for (int i = -48; i <= 48; i++) {
+    float d = float(i) * stepPx;
+    if (abs(d) > reach) continue;
+    float w = exp(-(d * d) / (2.0 * sigma * sigma));
+    float py = clamp(y + d, 0.5, resolution.y - 0.5);
     sum += texture(u_img, vec2(x / resolution.x, 1.0 - py / resolution.y)).rgb * w;
     wsum += w;
   }
