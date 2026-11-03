@@ -35,7 +35,8 @@ export const edgeEffect: EffectDefinition = {
       id: 'color',
       label: 'Edge Color',
       type: 'string',
-      default: '#ffd928'
+      default: '#ffd928',
+      swatches: ['#ffd928', '#22e6ff', '#b6ff2e', '#ff2e88', '#ffffff', '#ff3b30']
     }
   },
   apply: (ctx, width, height, params) => {

@@ -40,6 +40,8 @@ export interface EffectParameter {
   hint?: (params: Record<string, any>) => string;
   /** Formattazione del valore mostrato accanto al label. */
   format?: (value: any) => string;
+  /** Campioni rapidi per i parametri colore (`string` in formato hex). */
+  swatches?: string[];
 }
 
 export interface EffectDefinition {
