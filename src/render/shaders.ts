@@ -213,11 +213,13 @@ void main() {
            - 1.0*grayTop(vec2(x-1.0,y+1.0)) + 1.0*grayTop(vec2(x+1.0,y+1.0));
   float gy = -1.0*grayTop(vec2(x-1.0,y-1.0)) - 2.0*grayTop(vec2(x,y-1.0)) - 1.0*grayTop(vec2(x+1.0,y-1.0))
            + 1.0*grayTop(vec2(x-1.0,y+1.0)) + 2.0*grayTop(vec2(x,y+1.0)) + 1.0*grayTop(vec2(x+1.0,y+1.0));
-  float mag = sqrt(gx*gx + gy*gy);
+  // grayTop lavora in 0..1, la soglia in 0..255: riportiamo il gradiente
+  // nella stessa scala, altrimenti nessun bordo supera mai la soglia.
+  float mag = sqrt(gx*gx + gy*gy) * 255.0;
   float th = u_threshold;
   bool inv = u_invert > 0.5;
   float v = (mag < th) ? (inv ? 255.0 : 0.0) : (inv ? 0.0 : min(255.0, mag));
-  vec3 col = inv ? vec3(v) : vec3(255.0, floor(v * 0.85), 40.0);
+  vec3 col = inv ? vec3(v) : vec3(255.0, 217.0, 40.0) * (v / 255.0);
   fragColor = vec4(col / 255.0, 1.0);
 }`,
       /* glsl */ `

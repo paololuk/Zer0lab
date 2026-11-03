@@ -42,6 +42,13 @@ export const edgeEffect: EffectDefinition = {
     const output = ctx.createImageData(width, height);
     const dst = output.data;
 
+    // Il bordo di 1 px non viene calcolato dal kernel: va riempito col fondo,
+    // altrimenti resta trasparente.
+    const bg = invert ? 255 : 0;
+    for (let i = 0; i < dst.length; i += 4) {
+      dst[i] = bg; dst[i + 1] = bg; dst[i + 2] = bg; dst[i + 3] = 255;
+    }
+
     // Convert to grayscale first
     const gray = new Float32Array(width * height);
     for (let i = 0; i < src.length; i += 4) {
@@ -77,16 +84,17 @@ export const edgeEffect: EffectDefinition = {
 
         const outIdx = (y * width + x) * 4;
         
-        // Amber / Studio phosphor styling
+        // Amber / Studio phosphor styling: l'intensità del bordo modula
+        // TUTTI i canali. Con R e B fissi il fondo diventava rosso.
         if (invert) {
           dst[outIdx] = magnitude;     // R
           dst[outIdx + 1] = magnitude; // G
           dst[outIdx + 2] = magnitude; // B
         } else {
-          // Warm amber glow outline
-          dst[outIdx] = 255;           // R
-          dst[outIdx + 1] = Math.floor(magnitude * 0.85); // G
-          dst[outIdx + 2] = 40;        // B
+          const k = magnitude / 255;
+          dst[outIdx] = Math.round(255 * k);      // R
+          dst[outIdx + 1] = Math.round(217 * k);  // G
+          dst[outIdx + 2] = Math.round(40 * k);   // B
         }
         dst[outIdx + 3] = 255;         // Alpha
       }
