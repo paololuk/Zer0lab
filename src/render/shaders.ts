@@ -361,16 +361,24 @@ void main() {
   if (count < 0.5) { fragColor = vec4(vec3(30.0 / 255.0), 1.0); return; }
 
   vec3 body = sum / count;
-  vec3 col = vec3(30.0 / 255.0);                 // sfondo #1e1e1e
   float lx = x - bx, ly = y - by;
-  float inx = (lx >= 1.0 && lx < size - 1.0) ? 1.0 : 0.0;
-  float iny = (ly >= 1.0 && ly < size - 1.0) ? 1.0 : 0.0;
+  float bevelK = clamp(u_bevel, 0.0, 100.0) * 0.01;
+  float inset = bevelK > 0.0 ? 1.0 : 0.0;
+  float bodyW = size - inset * 2.0;
+  vec3 col = vec3(30.0 / 255.0);                 // sfondo #1e1e1e
 
-  if (inx > 0.5 && iny > 0.5) col = body;                          // corpo
-  if (inx > 0.5 && ly >= size - 2.0 && ly < size - 1.0) col = mix(col, vec3(0.0), 0.3); // bevel scuro basso
-  if (iny > 0.5 && lx >= size - 2.0 && lx < size - 1.0) col = mix(col, vec3(0.0), 0.3); // bevel scuro destra
-  if (inx > 0.5 && ly >= 1.0 && ly < 2.0) col = mix(col, vec3(1.0), 0.4);               // bevel chiaro alto
-  if (iny > 0.5 && lx >= 1.0 && lx < 2.0) col = mix(col, vec3(1.0), 0.4);               // bevel chiaro sinistra
+  if (lx >= inset && lx < size - inset && ly >= inset && ly < size - inset) col = body;
+
+  if (bevelK > 0.0 && bodyW > 2.0) {
+    float bv = min(floor(bodyW * 0.5), max(1.0, floor(size * bevelK * 0.12 + 0.5)));
+    float a = 0.45 * bevelK;
+    // chiaro alto/sinistra
+    if (lx >= inset && lx < inset + bodyW && ly >= inset && ly < inset + bv) col = mix(col, vec3(1.0), a);
+    if (ly >= inset && ly < inset + bodyW && lx >= inset && lx < inset + bv) col = mix(col, vec3(1.0), a);
+    // scuro basso/destra
+    if (lx >= inset && lx < inset + bodyW && ly >= inset + bodyW - bv && ly < inset + bodyW) col = mix(col, vec3(0.0), a);
+    if (ly >= inset && ly < inset + bodyW && lx >= inset + bodyW - bv && lx < inset + bodyW) col = mix(col, vec3(0.0), a);
+  }
 
   if (u_studs > 0.5 && size >= 10.0) {
     float studRadius = (size * 0.3) * clamp(u_depth, 0.5, 1.5);

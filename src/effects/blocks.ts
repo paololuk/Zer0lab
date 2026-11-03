@@ -15,6 +15,15 @@ export const blocksEffect: EffectDefinition = {
       step: 0.2,
       default: 2
     },
+    bevel: {
+      id: 'bevel',
+      label: 'Bevel / Relief (%)',
+      type: 'slider',
+      min: 0,
+      max: 100,
+      step: 5,
+      default: 40
+    },
     studs: {
       id: 'studs',
       label: 'Show Raised Studs',
@@ -36,6 +45,7 @@ export const blocksEffect: EffectDefinition = {
     // Dimensione relativa: la stessa immagine a risoluzioni diverse produce
     // lo stesso numero di mattoncini.
     const pct = Number(params.blockPct) || 2;
+    const bevel = Math.min(100, Math.max(0, Number(params.bevel ?? 40))) / 100;
     const size = Math.max(4, Math.round(Math.min(width, height) * pct / 100));
     const showStuds = Boolean(params.studs);
     const depth = Number(params.depth) || 1.0;
@@ -63,19 +73,30 @@ export const blocksEffect: EffectDefinition = {
         const g = Math.round(gSum / count);
         const b = Math.round(bSum / count);
 
-        // Brick body background with bevel
+        // Corpo del mattoncino. Con bevel 0 i blocchi sono accostati e
+        // piatti; alzando il valore la fuga e il rilievo crescono con il
+        // mattoncino (non restano 1 px fissi).
+        const inset = bevel > 0 ? 1 : 0;
+        const bodyW = size - inset * 2;
         ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
-        ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
+        ctx.fillRect(x + inset, y + inset, bodyW, bodyW);
 
-        // Bevel dark edges (bottom/right)
-        ctx.fillStyle = 'rgba(0,0,0,0.3)';
-        ctx.fillRect(x + 1, y + size - 2, size - 2, 1);
-        ctx.fillRect(x + size - 2, y + 1, 1, size - 2);
+        if (bevel > 0 && bodyW > 2) {
+          const bv = Math.min(Math.floor(bodyW / 2), Math.max(1, Math.round(size * bevel * 0.12)));
+          const bx0 = x + inset;
+          const by0 = y + inset;
+          const light = 0.45 * bevel;
+          const dark = 0.45 * bevel;
 
-        // Bevel light edges (top/left)
-        ctx.fillStyle = 'rgba(255,255,255,0.4)';
-        ctx.fillRect(x + 1, y + 1, size - 2, 1);
-        ctx.fillRect(x + 1, y + 1, 1, size - 2);
+          // Luce in alto/sinistra, ombra in basso/destra.
+          ctx.fillStyle = `rgba(255,255,255,${light})`;
+          ctx.fillRect(bx0, by0, bodyW, bv);
+          ctx.fillRect(bx0, by0, bv, bodyW);
+
+          ctx.fillStyle = `rgba(0,0,0,${dark})`;
+          ctx.fillRect(bx0, by0 + bodyW - bv, bodyW, bv);
+          ctx.fillRect(bx0 + bodyW - bv, by0, bv, bodyW);
+        }
 
         // Raised Stud
         if (showStuds && size >= 10) {
