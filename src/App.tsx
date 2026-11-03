@@ -1411,6 +1411,14 @@ export default function App() {
       {/* CANVAS MAIN PREVIEW AREA */}
       <main className="flex-1 flex flex-col items-center justify-center relative p-6 overflow-hidden bg-stone-950">
 
+        {/* DIDASCALIA IMMAGINE */}
+        <div className="absolute top-3 left-4 z-10 max-w-[60%] truncate text-[10px] font-mono text-stone-600">
+          {imageNameSaved ? t('ui.image.saved') : imageName || t('ui.image.demo')}
+          {originalImage && (
+            <span className="text-stone-700"> · {originalImage.width}×{originalImage.height}</span>
+          )}
+        </div>
+
         {/* VIEWPORT CANVAS CONTAINER */}
         <div 
           className={`relative max-w-full max-h-full overflow-hidden flex items-center justify-center ${maskActive ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`}
@@ -1468,15 +1476,6 @@ export default function App() {
 
         {/* BOTTOM ZOOM & VIEWPORT BAR */}
         <div className="absolute bottom-4 z-10 backdrop-blur border rounded-full px-4 py-2 flex items-center gap-4 text-xs shadow-xl bg-stone-900/90 border-stone-800">
-          <div className="flex items-center gap-2 min-w-0 max-w-[240px]">
-            <span className="text-[10px] text-stone-400 truncate" title={imageNameSaved ? t('ui.image.saved') : imageName || t('ui.image.demo')}>
-              {imageNameSaved ? t('ui.image.saved') : imageName || t('ui.image.demo')}
-            </span>
-            {originalImage && (
-              <span className="text-[10px] text-stone-600 shrink-0">{originalImage.width}×{originalImage.height}</span>
-            )}
-          </div>
-          <div className="w-px h-4 bg-stone-700"></div>
           <div className="flex items-center gap-2">
             <button 
               onClick={() => setZoomLevel(Math.max(25, zoomLevel - 25))}
@@ -1926,8 +1925,11 @@ export default function App() {
       )}
 
       {vaultNotice && (
-        <div className="absolute bottom-24 right-6 z-50 max-w-md border-2 shadow-2xl rounded-lg p-4 flex flex-col gap-2 font-mono text-xs animate-bounce-once bg-stone-900 border-amber-500/80">
-          <div className="flex items-center justify-between border-b border-stone-800 pb-2">
+        <div className={`absolute bottom-24 right-6 z-50 max-w-sm border-2 shadow-2xl rounded-lg p-3.5 flex flex-col gap-2 font-mono text-xs animate-bounce-once bg-stone-900 ${
+          vaultNotice.type === 'success' ? 'border-emerald-600/70' :
+          vaultNotice.type === 'warning' ? 'border-amber-500/80' : 'border-red-600/70'
+        }`}>
+          <div className="flex items-center justify-between gap-3 border-b border-stone-800 pb-2">
             <span className={`font-bold uppercase tracking-wider flex items-center gap-1.5 ${
               vaultNotice.type === 'success' ? 'text-emerald-400' :
               vaultNotice.type === 'warning' ? 'text-amber-400' : 'text-red-400'
@@ -1937,9 +1939,10 @@ export default function App() {
             </span>
             <button 
               onClick={() => setVaultNotice(null)}
-              className="text-stone-400 hover:text-stone-100 px-1.5 py-0.5 bg-stone-800 hover:bg-stone-700 rounded text-[10px]"
+              className="text-stone-400 hover:text-stone-100 px-1.5 py-0.5 bg-stone-800 hover:bg-stone-700 rounded text-[10px] shrink-0"
+              title={t('toast.close')}
             >
-              {t('toast.close')}
+              ✕
             </button>
           </div>
           <p className="text-stone-200 leading-relaxed">{vaultNotice.message}</p>
