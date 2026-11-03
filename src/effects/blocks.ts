@@ -6,15 +6,14 @@ export const blocksEffect: EffectDefinition = {
   description: 'Transform images into 3D brick mosaics with raised studs and side shading.',
   category: 'texture',
   parameters: {
-    blockSize: {
-      id: 'blockSize',
-      label: 'Brick Size',
+    blockPct: {
+      id: 'blockPct',
+      label: 'Brick Size (% of short side)',
       type: 'slider',
-      min: 6,
-      max: 32,
-      step: 2,
-      default: 12,
-      unit: 'px'
+      min: 0.4,
+      max: 8,
+      step: 0.2,
+      default: 2
     },
     studs: {
       id: 'studs',
@@ -33,7 +32,10 @@ export const blocksEffect: EffectDefinition = {
     }
   },
   apply: (ctx, width, height, params) => {
-    const size = Number(params.blockSize) || 12;
+    // Dimensione relativa: la stessa immagine a risoluzioni diverse produce
+    // lo stesso numero di mattoncini.
+    const pct = Number(params.blockPct) || 2;
+    const size = Math.max(4, Math.round(Math.min(width, height) * pct / 100));
     const showStuds = Boolean(params.studs);
     const depth = Number(params.depth) || 1.0;
 

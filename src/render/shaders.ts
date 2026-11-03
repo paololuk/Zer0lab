@@ -340,20 +340,21 @@ void main() {
 void main() {
   float x = vUv.x * resolution.x;
   float y = (1.0 - vUv.y) * resolution.y;
-  float size = u_blockSize;
+  // Dimensione relativa al lato corto: stesso mosaico a ogni risoluzione.
+  float size = max(4.0, floor(min(resolution.x, resolution.y) * u_blockPct * 0.01 + 0.5));
   float bx = floor(x / size) * size;
   float by = floor(y / size) * size;
 
+  // Media del mattoncino su una griglia 8x8: il costo non cresce col raggio.
+  float stepB = max(1.0, size / 8.0);
   vec3 sum = vec3(0.0); float count = 0.0;
-  for (int cy = 0; cy < 40; cy++) {
-    if (float(cy) >= size) break;
-    float yy = by + float(cy);
+  for (int cy = 0; cy < 8; cy++) {
+    float yy = by + (float(cy) + 0.5) * stepB;
     if (yy > resolution.y - 1.0) break;
-    for (int cx = 0; cx < 40; cx++) {
-      if (float(cx) >= size) break;
-      float xx = bx + float(cx);
+    for (int cx = 0; cx < 8; cx++) {
+      float xx = bx + (float(cx) + 0.5) * stepB;
       if (xx > resolution.x - 1.0) break;
-      sum += texTop(u_src, vec2(xx, yy));
+      sum += texTop(u_src, vec2(floor(xx), floor(yy)));
       count += 1.0;
     }
   }
