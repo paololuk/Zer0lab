@@ -13,7 +13,7 @@ export const blurOpticalEffect: EffectDefinition = {
       min: 0,
       max: 20,
       step: 1,
-      default: 0,
+      default: 4,
       unit: 'px'
     },
     motionDistance: {

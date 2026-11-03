@@ -507,12 +507,12 @@ void main() {
 void main() {
   vec3 c0 = texture(u_img, vUv).rgb;
   if (u_blurRadius <= 0.0) { fragColor = vec4(c0, 1.0); return; }
-  float sigma = max(u_blurRadius * 0.5, 0.5);
-  float rr = min(ceil(sigma * 3.0), 32.0);
+  float sigma = max(u_blurRadius, 0.5);
+  float rr = min(ceil(sigma * 3.0), 48.0);
   float x = vUv.x * resolution.x;
   float y = (1.0 - vUv.y) * resolution.y;
   vec3 sum = vec3(0.0); float wsum = 0.0;
-  for (int d = -32; d <= 32; d++) {
+  for (int d = -48; d <= 48; d++) {
     if (abs(float(d)) > rr) continue;
     float w = exp(-float(d * d) / (2.0 * sigma * sigma));
     float px = clamp(x + float(d), 0.5, resolution.x - 0.5);
@@ -525,12 +525,12 @@ void main() {
 void main() {
   vec3 c0 = texture(u_img, vUv).rgb;
   if (u_blurRadius <= 0.0) { fragColor = vec4(c0, 1.0); return; }
-  float sigma = max(u_blurRadius * 0.5, 0.5);
-  float rr = min(ceil(sigma * 3.0), 32.0);
+  float sigma = max(u_blurRadius, 0.5);
+  float rr = min(ceil(sigma * 3.0), 48.0);
   float x = vUv.x * resolution.x;
   float y = (1.0 - vUv.y) * resolution.y;
   vec3 sum = vec3(0.0); float wsum = 0.0;
-  for (int d = -32; d <= 32; d++) {
+  for (int d = -48; d <= 48; d++) {
     if (abs(float(d)) > rr) continue;
     float w = exp(-float(d * d) / (2.0 * sigma * sigma));
     float py = clamp(y + float(d), 0.5, resolution.y - 0.5);

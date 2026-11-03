@@ -140,6 +140,10 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
 - Progetto: autosave in IndexedDB (immagine + stato) e export/import `.z0lab`
   dalla modale Progetto; indicatore "Salvato" nell'header. `Nuovo` richiede
   doppio click e azzera autosave e storia.
+- `blur_optical`: la gaussiana GPU usava `sigma = raggio/2`, cioè metà della
+  `blur()` CSS del percorso Canvas2D; ora `sigma = raggio` (kernel fino a 48
+  tap). Parità misurata: diff media 0.019. Il default è 4 px, così aggiungendo
+  l'effetto si vede subito.
 - `ShaderSurface` supporta uno snapshot per passata (`auxFromPass` → `u_aux`),
   usato dal bokeh di `blur_optical`. I parametri `string` sono trattati come
   colori hex (`vec3`).
