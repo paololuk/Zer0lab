@@ -1453,7 +1453,7 @@ export default function App() {
       <main ref={viewportRef} className="flex-1 flex flex-col items-center justify-center relative p-6 overflow-hidden bg-stone-950">
 
         {/* DIDASCALIA IMMAGINE */}
-        <div className="absolute top-3 left-4 z-10 max-w-[60%] truncate text-[10px] font-mono text-stone-600">
+        <div className="absolute top-3 left-4 z-10 max-w-[60%] truncate rounded bg-stone-950/70 px-2 py-1 text-[10px] font-mono text-stone-500 backdrop-blur-sm">
           {imageNameSaved ? t('ui.image.saved') : imageName || t('ui.image.demo')}
           {originalImage && (
             <span className="text-stone-700"> · {originalImage.width}×{originalImage.height}</span>
@@ -1462,7 +1462,7 @@ export default function App() {
 
         {/* VIEWPORT CANVAS CONTAINER */}
         <div 
-          className={`relative max-w-full max-h-full overflow-hidden flex items-center justify-center ${maskActive ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`}
+          className={`relative w-full h-full overflow-hidden flex items-center justify-center ${maskActive ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`}
           onMouseDown={(e) => {
             if (maskActive) {
               maskDragging.current = true;
