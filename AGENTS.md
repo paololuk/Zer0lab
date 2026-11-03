@@ -155,6 +155,9 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
   colori hex (`vec3`).
 - Debiti chiusi: orfani rimossi, id/categorie allineati, s-curve corretta.
 - Debiti aperti: parità GPU verificata a mano.
+- **Selettore colore**: per ora i parametri colore usano campo hex + picker
+  nativo. Un selettore vero (campioni fissi o palette) è rimandato; non
+  aggiungere righe di swatch finché non si fa quello.
 - **Bilanciamento rapido**: il click sull'istogramma applica valori fissi
   (Exposure +2, Contrast +15, Highlights -10, Shadows +10). Da implementare
   vero (percentili 0,5%/99,5% sull'immagine di partenza, non sul render finale),

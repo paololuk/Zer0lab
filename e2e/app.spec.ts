@@ -157,15 +157,6 @@ test('rotella su uno slider: cambia il valore e non scorre la sidebar', async ({
   expect(scrollTop).toBe(0);
 });
 
-test('edge: i campioni colore aggiornano Edge Color', async ({ page }) => {
-  await page.locator('[aria-haspopup=listbox]').first().click();
-  await page.getByRole('option', { name: /Sobel Edge/ }).click();
-  await page.getByRole('button', { name: 'Aggiungi' }).click();
-
-  await page.getByTitle('#22e6ff').click();
-  await expect(page.locator('aside input[type=text]').first()).toHaveValue('#22e6ff');
-});
-
 test('blend: la lista scorre fino a Invert', async ({ page }) => {
   await page.getByRole('button', { name: 'Aggiungi' }).click();
   await page.evaluate(() => {

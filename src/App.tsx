@@ -1325,38 +1325,20 @@ export default function App() {
                       )}
 
                       {pDef.type === 'string' && (
-                        <div className="flex flex-col gap-1.5">
-                          <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2">
+                          <input 
+                            type="text"
+                            value={val}
+                            onChange={(e) => updateSelectedParam(paramKey, e.target.value)}
+                            className="flex-1 bg-stone-950 border border-stone-700 rounded px-2.5 py-1 text-xs text-stone-200 focus:outline-none focus:border-amber-500"
+                          />
+                          {typeof val === 'string' && val.startsWith('#') && (
                             <input 
-                              type="text"
+                              type="color"
                               value={val}
                               onChange={(e) => updateSelectedParam(paramKey, e.target.value)}
-                              className="flex-1 bg-stone-950 border border-stone-700 rounded px-2.5 py-1 text-xs text-stone-200 focus:outline-none focus:border-amber-500"
+                              className="w-7 h-7 bg-transparent rounded cursor-pointer border border-stone-700"
                             />
-                            {typeof val === 'string' && val.startsWith('#') && (
-                              <input 
-                                type="color"
-                                value={val}
-                                onChange={(e) => updateSelectedParam(paramKey, e.target.value)}
-                                className="w-7 h-7 bg-transparent rounded cursor-pointer border border-stone-700"
-                              />
-                            )}
-                          </div>
-                          {pDef.swatches && pDef.swatches.length > 0 && (
-                            <div className="flex items-center gap-1.5">
-                              {pDef.swatches.map((hex) => {
-                                const active = String(val).toLowerCase() === hex.toLowerCase();
-                                return (
-                                  <button
-                                    key={hex}
-                                    onClick={() => updateSelectedParam(paramKey, hex)}
-                                    title={hex}
-                                    className={`w-5 h-5 rounded border transition ${active ? 'ring-2 ring-amber-400 ring-offset-1 ring-offset-stone-900 border-stone-300' : 'border-stone-700 hover:border-stone-400'}`}
-                                    style={{ backgroundColor: hex }}
-                                  />
-                                );
-                              })}
-                            </div>
                           )}
                         </div>
                       )}
