@@ -174,6 +174,15 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
 - Limite noto: il Video Datamosh è smear da feedback, non datamosh reale
   (decisione registrata nel Piano di Fattibilità: datamosh vero nel Vol.X).
 
+## Deploy
+
+- `vercel.json`: framework Vite, build `pnpm build`, output `dist`, install con
+  lockfile. Il sito statico non ha backend; `dist/` è ~650 KB.
+- `dist/test_ref.jpg` (5,7 MB) non era usato dall'app (solo da `film-test.html`
+  in locale, che usa `public/test_ref.jpg`): rimosso dal repo.
+- Il progetto si salva in IndexedDB **per origine**: su `*.vercel.app` si parte
+  da zero, i dati di `localhost` non migrano.
+
 ## Ambiente di questa macchina
 
 - La sandbox OpenCode (Flatpak) **non ha Node/npm/pnpm**: `pnpm dev/build`
