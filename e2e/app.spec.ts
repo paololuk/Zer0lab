@@ -1,5 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
 
+async function openRecipes(page: Page) {
+  await page.getByRole('button', { name: /Ricette/ }).click();
+  await expect(page.getByText('Fabbrica')).toBeVisible();
+}
+
 async function ready(page: Page) {
   await page.waitForFunction(() => {
     const c = document.querySelector('main canvas.block') as HTMLCanvasElement | null;
@@ -113,7 +118,8 @@ test('lingua: IT/EN', async ({ page }) => {
 });
 
 test('stack: la lista mostra in cima il layer applicato per ultimo', async ({ page }) => {
-  await page.getByRole('button', { name: 'Cinematic Amber Sunset' }).click();
+  await openRecipes(page);
+  await page.getByText('Cinematic Amber Sunset').click();
   await expect(page.getByText('3 layer attivi')).toBeVisible();
 
   const top = await page.getByText('Pro Optical Blur & Atmosphere Suite').first().boundingBox();
@@ -181,16 +187,21 @@ test('selettore effetti: la lista scorre fino in fondo', async ({ page }) => {
   await expect(roller).toContainText('Stampa');
 });
 
-test('preset personali: salva ed elimina', async ({ page }) => {
-  await page.getByRole('button', { name: 'Cinematic Amber Sunset' }).click();
-  await page.evaluate(() => {
-    const s = document.querySelector('aside .overflow-y-auto');
-    if (s) s.scrollTop = s.scrollHeight;
-  });
-  await page.getByPlaceholder('Nome del preset...').fill('Test UI');
-  await page.getByRole('button', { name: 'Salva', exact: true }).click();
-  await expect(page.getByRole('button', { name: /Test UI/ })).toBeVisible();
+test('ricette: applica una ricetta di fabbrica', async ({ page }) => {
+  await openRecipes(page);
+  await page.getByText('Cinematic Amber Sunset').click();
+  await expect(page.getByText('3 layer attivi')).toBeVisible();
+});
 
-  await page.getByTitle('Elimina preset').click();
-  await expect(page.getByRole('button', { name: /Test UI/ })).toHaveCount(0);
+test('ricette personali: salva ed elimina', async ({ page }) => {
+  await openRecipes(page);
+  await page.getByText('Cinematic Amber Sunset').click();
+  await openRecipes(page);
+
+  await page.getByPlaceholder('Nome della ricetta...').fill('Test UI');
+  await page.getByRole('button', { name: 'Salva stack' }).click();
+  await expect(page.getByText('Test UI')).toBeVisible();
+
+  await page.getByTitle('Elimina ricetta').click();
+  await expect(page.getByText('Test UI')).toHaveCount(0);
 });

@@ -87,6 +87,10 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
   export e fissaggio a piena risoluzione fino a **4096 px** sul lato lungo
   (`MAX_CANVAS_SIDE` in `App.tsx`); oltre, l'export viene rifiutato. Il limite
   in `engine.ts` (16384) è solo la guardia dei canvas del browser.
+- Preset ("Ricette"): pannello modale con miniature renderizzate sull'immagine
+  corrente (`PresetThumb`), fabbrica + personali, salvataggio ed eliminazione
+  dentro il pannello. La barra preset in sidebar è stata rimossa; l'header è
+  una griglia 3x2 di bottoni.
 - La versione mostrata nell'header viene da `package.json` via `__APP_VERSION__`
   (definito in `vite.config.ts`); in dev compare anche `DEV`.
 - Preset personali: chip `★ nome` con `✕` per eliminarli (localStorage).
