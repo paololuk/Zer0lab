@@ -117,7 +117,7 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
 
 ## Stato (2026-10-21)
 
-- Versione: **1.1.6**. Ultimo lavoro: passata di rifinitura UI — selettore
+- Versione: **0.9.1** (coerente col manifesto: Zer0lab non arriva a 1.0). Ultimo lavoro: passata di rifinitura UI — selettore
   effetto riparato (portale), modali con Esc/sfondo, drag & drop, preset
   eliminabili, versione da `package.json`, guida con istruzioni d'uso.
 - 20 effetti nel registry; **16 su GPU**, 4 solo Canvas2D: `ascii`, `glitch`,

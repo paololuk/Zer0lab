@@ -23,6 +23,15 @@ const features = [
   },
 ];
 
+const manifesto = [
+  ['01', 'Zer0lab non arriva mai a 1.0.', 'Lo dice il nome: è una scelta, non un ritardo.'],
+  ['02', 'Ogni volume è un esperimento.', 'Non si lancia: si apre.'],
+  ['03', 'Il ricavo sostiene, non scala.', 'Coprire i costi e un po’ di più. Non crescita infinita.'],
+  ['04', 'Tutto aperto.', 'Formati aperti, contenuti aperti, nessun lock-in.'],
+  ['05', 'L’estetica è la firma.', 'Analogico, anarco-punk, vintage: riconoscibile.'],
+  ['06', 'La fragilità è ammessa, la bugia no.', 'Si può essere incompleti; non si può essere disonesti.'],
+];
+
 const numbers = [
   ['20', 'effetti'],
   ['7', 'strumenti da camera oscura'],
@@ -43,6 +52,7 @@ export default function App() {
           </a>
           <nav className="flex items-center gap-4 text-xs text-stone-400">
             <a className="hidden hover:text-amber-400 sm:block" href="#cosa">Cosa fa</a>
+            <a className="hidden hover:text-amber-400 sm:block" href="#manifesto">Manifesto</a>
             <a className="hidden hover:text-amber-400 sm:block" href="#numeri">Numeri</a>
             <a
               href={DEMO}
@@ -126,6 +136,24 @@ export default function App() {
                   Contorni, grana, aloni: parametri veri, non decorazione.
                 </figcaption>
               </figure>
+            </div>
+          </div>
+        </section>
+
+        {/* MANIFESTO */}
+        <section id="manifesto" className="border-t border-stone-800/80">
+          <div className="mx-auto max-w-6xl px-6 py-16">
+            <h2 className="text-xs uppercase tracking-[0.3em] text-stone-500">Manifesto</h2>
+            <div className="mt-8 grid gap-x-10 gap-y-7 sm:grid-cols-2">
+              {manifesto.map(([n, title, body]) => (
+                <div key={n} className="flex gap-4">
+                  <span className="mt-0.5 text-[11px] font-bold text-amber-500/80">{n}</span>
+                  <div>
+                    <div className="text-sm font-bold text-stone-100">{title}</div>
+                    <p className="mt-1 text-[13px] leading-relaxed text-stone-400">{body}</p>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </section>
