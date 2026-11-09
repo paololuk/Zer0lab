@@ -174,6 +174,14 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
 - Limite noto: il Video Datamosh è smear da feedback, non datamosh reale
   (decisione registrata nel Piano di Fattibilità: datamosh vero nel Vol.X).
 
+## Sito (landing)
+
+- `site/` è un progetto Vite+React+Tailwind separato, con il suo
+  `package.json`/lockfile e `site/vercel.json`. Su Vercel va creato un secondo
+  progetto con **Root Directory = `site`**; l'app resta alla radice.
+- Immagini in `site/public/shots/` generate dall'app in produzione
+  (`.scratch/shots.mjs`), non mockup.
+
 ## Deploy
 
 - `vercel.json`: framework Vite, build `pnpm build`, output `dist`, install con

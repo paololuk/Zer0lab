@@ -12,3 +12,7 @@ public/test_*.jpg
 # Playwright
 test-results/
 playwright-report/
+
+# Landing (progetto Vercel separato, root = site/)
+site/node_modules/
+site/dist/

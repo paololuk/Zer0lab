@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  color-scheme: dark;
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: #f59e0b;
+  color: #0c0a09;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #44403c #0c0a09;
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #0c0a09; }
+::-webkit-scrollbar-thumb { background: #44403c; border: 2px solid #0c0a09; border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: #d97706; }
