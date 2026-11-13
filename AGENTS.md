@@ -174,6 +174,13 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
 - Limite noto: il Video Datamosh è smear da feedback, non datamosh reale
   (decisione registrata nel Piano di Fattibilità: datamosh vero nel Vol.X).
 
+## Documentazione
+
+- `docs/manuale.it.md` e `docs/manuale.en.md`: manuale utente completo (stessa
+  struttura nelle due lingue). Va aggiornato quando cambiano UI, effetti,
+  scorciatoie o limiti: è la fonte per la guida e per il sito.
+- Nel manuale è dichiarato che il bilanciamento rapido usa valori fissi.
+
 ## Sito (landing)
 
 - `site/` è un progetto Vite+React+Tailwind separato, con il suo
