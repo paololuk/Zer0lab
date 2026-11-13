@@ -11,6 +11,7 @@ import { DEFAULT_PRESETS, type StackPreset } from './presets';
 import { historyReducer, initialHistoryState, createEmptyEditorState, type StackItem, type EditorState } from './editorState';
 import { loadProject, saveEditorState, saveProjectImage, clearProject } from './projectStore';
 import { GPU_EFFECTS } from './render/shaders';
+import { DEFAULT_IMAGE_PATH } from './defaultImage';
 import { buildIsfEffect } from './isf';
 
 const BLEND_MODES = [
@@ -422,8 +423,8 @@ export default function App() {
     img.src = imageSrc;
     img.onload = () => setOriginalImage(img);
     img.onerror = () => {
-      if (imageSrc !== '/default_cat.jpg') {
-        setImageSource('/default_cat.jpg');
+      if (imageSrc !== DEFAULT_IMAGE_PATH) {
+        setImageSource(DEFAULT_IMAGE_PATH);
         setImageName('');
         setImageNameSaved(false);
       }
@@ -451,13 +452,13 @@ export default function App() {
           dispatch({ type: 'reset', state: restored });
           setSaveStatus('saved');
         } else {
-          setImageSrc('/default_cat.jpg');
+          setImageSrc(DEFAULT_IMAGE_PATH);
           setImageName('');
           setImageNameSaved(false);
         }
       } catch (e) {
         console.error('[zer0lab] ripristino progetto fallito:', e);
-        if (!cancelled) { setImageSrc('/default_cat.jpg'); setImageName(''); setImageNameSaved(false); }
+        if (!cancelled) { setImageSrc(DEFAULT_IMAGE_PATH); setImageName(''); setImageNameSaved(false); }
       } finally {
         if (!cancelled) setHydrated(true);
       }
@@ -775,7 +776,7 @@ export default function App() {
     setSelectedInstanceId('');
     setPanOffset({ x: 0, y: 0 });
     setZoomLevel(100);
-    setImageSource('/default_cat.jpg');
+    setImageSource(DEFAULT_IMAGE_PATH);
     setImageName('');
     setImageNameSaved(false);
     setSaveStatus('saved');

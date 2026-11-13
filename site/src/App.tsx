@@ -177,7 +177,7 @@ export default function App() {
           <div className="mx-auto flex max-w-6xl flex-col items-start gap-4 px-6 py-16 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-2xl font-bold">Aprilo e guarda.</h2>
-              <p className="mt-2 text-sm text-stone-400">Il gatto demo è già caricato: basta applicare una ricetta.</p>
+              <p className="mt-2 text-sm text-stone-400">L'immagine demo è già caricata: basta applicare una ricetta.</p>
             </div>
             <a
               href={DEMO}
