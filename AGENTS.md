@@ -182,6 +182,14 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
 - Immagini in `site/public/shots/` generate dall'app in produzione
   (`.scratch/shots.mjs`), non mockup.
 
+## Asset
+
+- `public/demo_punk.jpg` (1600×1600): immagine demo dell'app, **© dell'autore
+  del progetto** (paololuk), usata su autorizzazione. Non è stock: non
+  sostituirla con materiale di terzi senza licenza scritta.
+- Gli screenshot del sito (`site/public/shots/`) si rigenerano da
+  `.scratch/shots.mjs` puntando al build di produzione, mai a mano.
+
 ## Deploy
 
 - `vercel.json`: framework Vite, build `pnpm build`, output `dist`, install con
