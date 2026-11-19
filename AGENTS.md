@@ -180,6 +180,9 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
   struttura nelle due lingue). Va aggiornato quando cambiano UI, effetti,
   scorciatoie o limiti: è la fonte per la guida e per il sito.
 - Nel manuale è dichiarato che il bilanciamento rapido usa valori fissi.
+- `docs/formati/z0.md`: specifica della famiglia `.z0` (recipe, project, pack,
+  container, licenza dichiarativa, regole di import). Fonte di verità per gli
+  scambi tra web, desktop e Vol.2: aggiornarla prima di cambiare i file.
 - `docs/concorrenti/mondniles.md`: scheda verificata del concorrente principale
   (modello, prezzi, acquisizione SEO). Aggiornarla solo con dati verificati e
   datati; i ricavi non sono pubblici e non vanno inventati.
