@@ -1,5 +1,18 @@
+export interface RecipeLicense {
+  id: string;
+  author?: string;
+  source?: string;
+  commercialUse?: boolean;
+  redistribution?: boolean;
+  attribution?: string;
+}
+
 export interface StackPreset {
   name: string;
+  /** Autore dichiarato (per export e attribuzione). */
+  author?: string;
+  /** Licenza dichiarativa: non blocca nulla, viene solo mostrata. */
+  license?: RecipeLicense;
   items: Array<{
     effectId: string;
     enabled: boolean;

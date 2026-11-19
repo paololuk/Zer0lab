@@ -89,6 +89,9 @@ Le ricette sono stack già composti.
 - **Scarica ricetta** (icona) salva un file `.z0recipe`: JSON leggibile con nome e stack.
 - **Importa ricetta** ricarica uno o più `.z0recipe`. Se il nome esiste già viene
   aggiunto un suffisso (` (2)`), nulla viene sovrascritto.
+- Ogni ricetta può portare **autore** e **licenza** (identificatori SPDX tipo `CC-BY-4.0`).
+  Se la licenza richiede attribuzione, applicando la ricetta compare un avviso con
+  autore e licenza. È una dichiarazione: non blocca nulla.
 
 ## 8. Export e Fissa
 

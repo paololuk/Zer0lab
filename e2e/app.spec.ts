@@ -204,6 +204,8 @@ test('ricette: esporta e reimporta .z0recipe', async ({ page }) => {
   await openRecipes(page);
   await page.getByText('Cinematic Amber Sunset').click();
   await openRecipes(page);
+  await page.getByPlaceholder('Autore (per export)').fill('Paolo');
+  await page.locator('select').selectOption('CC-BY-4.0');
   await page.getByPlaceholder('Nome della ricetta...').fill('Scambio');
   await page.getByRole('button', { name: 'Salva stack' }).click();
 
@@ -219,6 +221,8 @@ test('ricette: esporta e reimporta .z0recipe', async ({ page }) => {
   expect(z0.version).toBe(1);
   expect(z0.kind).toBe('recipe');
   expect(z0.payload.items.length).toBeGreaterThan(0);
+  expect(z0.author).toBe('Paolo');
+  expect(z0.license.id).toBe('CC-BY-4.0');
 
   await page.getByTitle('Elimina ricetta').click();
   await expect(page.getByText('Scambio')).toHaveCount(0);

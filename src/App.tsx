@@ -7,7 +7,7 @@ import { RangeInput } from './components/RangeInput';
 import { embedSecret, extractSecret, SecretPayload } from './lib/steganography';
 import { renderStack, computeHistogram, DEFAULT_DEV, type DevState } from './engine';
 import { t, useLang, setLang } from './i18n';
-import { DEFAULT_PRESETS, type StackPreset } from './presets';
+import { DEFAULT_PRESETS, type StackPreset, type RecipeLicense } from './presets';
 import { historyReducer, initialHistoryState, createEmptyEditorState, type StackItem, type EditorState } from './editorState';
 import { loadProject, saveEditorState, saveProjectImage, clearProject } from './projectStore';
 import { GPU_EFFECTS } from './render/shaders';
@@ -315,6 +315,8 @@ export default function App() {
   
   const [presetNameInput, setPresetNameInput] = useState<string>('');
   const [savedPresets, setSavedPresets] = useState<Record<string, StackPreset>>({});
+  const [authorName, setAuthorName] = useState<string>('');
+  const [licenseId, setLicenseId] = useState<string>('unset');
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
   const [showVideoDatamosh, setShowVideoDatamosh] = useState<boolean>(false);
   const [isVaultOpen, setIsVaultOpen] = useState<boolean>(false);
@@ -410,6 +412,8 @@ export default function App() {
       if (local) {
         setSavedPresets(JSON.parse(local));
       }
+      setAuthorName(localStorage.getItem('zer0lab_author') ?? '');
+      setLicenseId(localStorage.getItem('zer0lab_license') ?? 'unset');
     } catch (e) {
       console.error(e);
     }
@@ -661,10 +665,39 @@ export default function App() {
     if (newStack.length > 0) setSelectedInstanceId(newStack[0].instanceId);
   };
 
+  const setAuthor = (v: string) => {
+    setAuthorName(v);
+    localStorage.setItem('zer0lab_author', v);
+  };
+  const setLicense = (v: string) => {
+    setLicenseId(v);
+    localStorage.setItem('zer0lab_license', v);
+  };
+  const currentLicense = (): RecipeLicense => ({
+    id: licenseId || 'unset',
+    ...(authorName.trim() ? { author: authorName.trim(), attribution: `© ${authorName.trim()}` } : {}),
+  });
+  const applyRecipe = (preset: StackPreset) => {
+    applyPreset(preset);
+    setIsRecipesOpen(false);
+    const id = preset.license?.id;
+    if (id && id !== 'unset') {
+      setVaultNotice({
+        type: 'success',
+        message: t('msg.recipeLicense', {
+          author: preset.author || preset.license?.author || '—',
+          license: id,
+        }),
+      });
+    }
+  };
+
   const saveCustomPreset = () => {
     if (!presetNameInput.trim()) return;
     const presetObj: StackPreset = {
       name: presetNameInput.trim(),
+      ...(authorName.trim() ? { author: authorName.trim() } : {}),
+      license: currentLicense(),
       items: stack.map(s => ({
         effectId: s.effectId,
         enabled: s.enabled,
@@ -695,6 +728,8 @@ export default function App() {
       createdWith: __APP_VERSION__,
       createdAt: new Date().toISOString(),
       name,
+      ...(preset.author ? { author: preset.author } : {}),
+      license: preset.license ?? currentLicense(),
       payload: { items: preset.items },
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -742,6 +777,8 @@ export default function App() {
 
         updated[name] = {
           name,
+          ...(typeof r.author === 'string' && r.author.trim() ? { author: r.author.trim() } : {}),
+          ...(r.license && typeof r.license === 'object' ? { license: r.license } : {}),
           items: items.map((it: any) => ({
             effectId: it.effectId,
             enabled: it.enabled !== false,
@@ -1701,7 +1738,7 @@ export default function App() {
                   {Object.entries(DEFAULT_PRESETS).map(([name, preset]) => (
                     <div
                       key={name}
-                      onClick={() => { applyPreset(preset); setIsRecipesOpen(false); }}
+                      onClick={() => applyRecipe(preset)}
                       className="group rounded-lg overflow-hidden border border-stone-800 bg-stone-950/50 cursor-pointer hover:border-amber-500/70 transition"
                     >
                       <div className="relative aspect-[4/3] overflow-hidden bg-stone-950">
@@ -1717,6 +1754,11 @@ export default function App() {
                       <div className="p-2">
                         <div className="text-xs font-bold text-stone-200 truncate" title={name}>{name}</div>
                         <div className="text-[10px] text-stone-500">{preset.items.length === 1 ? t('ui.recipes.effectsOne') : t('ui.recipes.effects', { n: preset.items.length })}</div>
+                        {(preset.author || (preset.license?.id && preset.license.id !== 'unset')) && (
+                          <div className="text-[9px] text-stone-600 truncate">
+                            {[preset.author, preset.license?.id].filter(Boolean).join(' · ')}
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -1732,7 +1774,7 @@ export default function App() {
                     {Object.entries(savedPresets).map(([name, preset]) => (
                       <div
                         key={name}
-                        onClick={() => { applyPreset(preset); setIsRecipesOpen(false); }}
+                        onClick={() => applyRecipe(preset)}
                         className="group relative rounded-lg overflow-hidden border border-stone-800 bg-stone-950/50 cursor-pointer hover:border-cyan-500/70 transition"
                       >
                         <div className="aspect-[4/3] overflow-hidden bg-stone-950">
@@ -1755,6 +1797,11 @@ export default function App() {
                         <div className="p-2">
                           <div className="text-xs font-bold text-stone-200 truncate" title={name}>{name}</div>
                           <div className="text-[10px] text-stone-500">{preset.items.length === 1 ? t('ui.recipes.effectsOne') : t('ui.recipes.effects', { n: preset.items.length })}</div>
+                          {(preset.author || (preset.license?.id && preset.license.id !== 'unset')) && (
+                            <div className="text-[9px] text-stone-600 truncate">
+                              {[preset.author, preset.license?.id].filter(Boolean).join(' · ')}
+                            </div>
+                          )}
                         </div>
                       </div>
                     ))}
@@ -1763,21 +1810,45 @@ export default function App() {
               </section>
             </div>
 
-            <div className="pt-3 border-t border-stone-800 flex gap-2">
-              <input
-                type="text"
-                placeholder={t('ui.recipes.savePlaceholder')}
-                value={presetNameInput}
-                onChange={(e) => setPresetNameInput(e.target.value)}
-                className="flex-1 bg-stone-950 border border-stone-700 rounded px-2.5 py-1.5 text-xs text-stone-200 focus:outline-none focus:border-amber-500"
-              />
-              <button
-                onClick={saveCustomPreset}
-                disabled={!presetNameInput.trim() || stack.length === 0}
-                className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-stone-950 rounded text-xs font-bold transition disabled:opacity-40"
-              >
-                {t('ui.recipes.save')}
-              </button>
+            <div className="pt-3 border-t border-stone-800 flex flex-col gap-2">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder={t('ui.recipes.author')}
+                  value={authorName}
+                  onChange={(e) => setAuthor(e.target.value)}
+                  className="flex-1 bg-stone-950 border border-stone-700 rounded px-2.5 py-1.5 text-xs text-stone-200 focus:outline-none focus:border-amber-500"
+                />
+                <select
+                  value={licenseId}
+                  onChange={(e) => setLicense(e.target.value)}
+                  title={t('ui.recipes.license')}
+                  className="bg-stone-950 border border-stone-700 rounded px-2 py-1.5 text-xs text-stone-300 focus:outline-none focus:border-amber-500"
+                >
+                  <option value="unset">{t('ui.recipes.license.unset')}</option>
+                  <option value="CC0-1.0">CC0-1.0</option>
+                  <option value="CC-BY-4.0">CC-BY-4.0</option>
+                  <option value="CC-BY-SA-4.0">CC-BY-SA-4.0</option>
+                  <option value="Z0-PERSONAL-1">Z0-PERSONAL-1</option>
+                  <option value="Z0-COMMERCIAL-1">Z0-COMMERCIAL-1</option>
+                </select>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder={t('ui.recipes.savePlaceholder')}
+                  value={presetNameInput}
+                  onChange={(e) => setPresetNameInput(e.target.value)}
+                  className="flex-1 bg-stone-950 border border-stone-700 rounded px-2.5 py-1.5 text-xs text-stone-200 focus:outline-none focus:border-amber-500"
+                />
+                <button
+                  onClick={saveCustomPreset}
+                  disabled={!presetNameInput.trim() || stack.length === 0}
+                  className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-stone-950 rounded text-xs font-bold transition disabled:opacity-40"
+                >
+                  {t('ui.recipes.save')}
+                </button>
+              </div>
             </div>
           </div>
         </div>

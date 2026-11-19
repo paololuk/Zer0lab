@@ -89,6 +89,9 @@ Recipes are pre-built stacks.
 - **Download recipe** (icon) saves a `.z0recipe` file: readable JSON with name and stack.
 - **Import recipe** loads one or more `.z0recipe` files. If the name already exists a
   suffix is added (` (2)`); nothing is overwritten.
+- A recipe can carry **author** and **license** (SPDX ids such as `CC-BY-4.0`). When the
+  license requires attribution, applying the recipe shows a notice with author and license.
+  It is a declaration: it blocks nothing.
 
 ## 8. Export and Fix
 
