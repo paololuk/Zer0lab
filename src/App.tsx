@@ -1150,7 +1150,13 @@ export default function App() {
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span className="w-3 h-3 rounded-full animate-pulse shrink-0 bg-amber-500"></span>
-              <h1 className="font-bold text-sm tracking-wider truncate">ZER0LAB <span className="text-xs font-normal text-amber-500">v{__APP_VERSION__}{import.meta.env.DEV ? ' DEV' : ''}</span></h1>
+              <h1 className="font-bold text-sm tracking-wider truncate flex items-center gap-1.5">
+                ZER0LAB
+                <span className="text-[9px] font-bold tracking-widest text-amber-500 border border-amber-500/40 rounded px-1 py-0.5 leading-none">VOL.1</span>
+                <span className="text-[10px] font-normal text-stone-500 truncate" title={`v${__APP_VERSION__} · ${__BUILD_ID__}`}>
+                  v{__APP_VERSION__}{import.meta.env.DEV ? ' DEV' : ''} · {__BUILD_ID__}
+                </span>
+              </h1>
             </div>
             <span className={`text-[10px] font-mono shrink-0 ${saveStatus === 'error' ? 'text-red-400' : saveStatus === 'saving' ? 'text-amber-400' : 'text-stone-500'}`}>
               {saveStatus === 'saving' ? t('ui.save.saving') : saveStatus === 'error' ? t('ui.save.error') : saveStatus === 'saved' ? t('ui.save.saved') : ''}
