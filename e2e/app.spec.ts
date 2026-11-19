@@ -70,6 +70,13 @@ test('progetto: export .z0lab, nuovo, import', async ({ page }) => {
   const file = await download.path();
   expect(file).toBeTruthy();
 
+  const fs = await import('node:fs/promises');
+  const z0 = JSON.parse(await fs.readFile(file!, 'utf8'));
+  expect(z0.format).toBe('z0');
+  expect(z0.version).toBe(1);
+  expect(z0.kind).toBe('project');
+  expect(typeof z0.payload.image).toBe('string');
+
   await page.getByRole('button', { name: 'Nuovo progetto' }).click();
   await page.getByRole('button', { name: /Confermi/ }).click();
   await expect(page.getByText('0 layer attivi')).toBeVisible();
@@ -205,6 +212,13 @@ test('ricette: esporta e reimporta .z0recipe', async ({ page }) => {
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/\.z0recipe$/);
   const file = await download.path();
+
+  const fs = await import('node:fs/promises');
+  const z0 = JSON.parse(await fs.readFile(file!, 'utf8'));
+  expect(z0.format).toBe('z0');
+  expect(z0.version).toBe(1);
+  expect(z0.kind).toBe('recipe');
+  expect(z0.payload.items.length).toBeGreaterThan(0);
 
   await page.getByTitle('Elimina ricetta').click();
   await expect(page.getByText('Scambio')).toHaveCount(0);

@@ -687,7 +687,16 @@ export default function App() {
   };
 
   const exportRecipe = (name: string, preset: StackPreset) => {
-    const payload = { schema: 1, kind: 'z0recipe', name, items: preset.items };
+    const payload = {
+      format: 'z0',
+      version: 1,
+      kind: 'recipe',
+      app: 'vol1',
+      createdWith: __APP_VERSION__,
+      createdAt: new Date().toISOString(),
+      name,
+      payload: { items: preset.items },
+    };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -701,16 +710,30 @@ export default function App() {
   const importRecipes = async (file: File) => {
     try {
       const data = JSON.parse(await file.text());
-      const list: any[] = Array.isArray(data) ? data : Array.isArray(data?.recipes) ? data.recipes : [data];
+      let list: any[] = [];
+      if (Array.isArray(data)) {
+        list = data;
+      } else if (Array.isArray(data?.recipes)) {
+        list = data.recipes; // bundle legacy
+      } else if (data?.kind === 'pack' && Array.isArray(data?.payload?.recipes)) {
+        list = data.payload.recipes; // pack Z0
+      } else {
+        list = [data];
+      }
+
       const updated = { ...savedPresets };
       let count = 0;
 
       for (const r of list) {
-        if (!r || typeof r.name !== 'string' || !Array.isArray(r.items) || r.items.length === 0) {
-          throw new Error('ricetta non valida');
-        }
-        const items = r.items.filter((it: any) => it && effectsRegistry[it.effectId]);
-        if (items.length !== r.items.length) throw new Error('effetto sconosciuto');
+        if (!r || typeof r.name !== 'string') throw new Error('ricetta non valida');
+        if (r.format && r.format !== 'z0') throw new Error('formato non valido');
+        if (r.format === 'z0' && r.version > 1) throw new Error('versione non supportata');
+
+        const body = r.format === 'z0' ? r.payload : r;
+        if (!Array.isArray(body?.items) || body.items.length === 0) throw new Error('ricetta non valida');
+
+        const items = body.items.filter((it: any) => it && effectsRegistry[it.effectId]);
+        if (items.length !== body.items.length) throw new Error('effetto sconosciuto');
 
         const base = r.name.trim().slice(0, 60) || t('ui.recipes.title');
         let name = base;
@@ -853,7 +876,15 @@ export default function App() {
         reader.readAsDataURL(source);
       });
 
-      const payload = { schema: 1, savedAt: Date.now(), editor, image };
+      const payload = {
+        format: 'z0',
+        version: 1,
+        kind: 'project',
+        app: 'vol1',
+        createdWith: __APP_VERSION__,
+        createdAt: new Date().toISOString(),
+        payload: { editor, image },
+      };
       const file = new Blob([JSON.stringify(payload)], { type: 'application/json' });
       const url = URL.createObjectURL(file);
       const a = document.createElement('a');
@@ -899,16 +930,20 @@ export default function App() {
   const importProjectFile = async (file: File) => {
     try {
       const data = JSON.parse(await file.text());
-      if (data?.schema !== 1 || typeof data.image !== 'string' || !data.editor) {
+      // Nuovo envelope Z0, con fallback ai file legacy {schema:1, editor, image}.
+      if (data?.format && data.format !== 'z0') throw new Error('formato non valido');
+      if (data?.format === 'z0' && data.version > 1) throw new Error('versione non supportata');
+      const body = data?.format === 'z0' ? data.payload : data;
+      if (typeof body?.image !== 'string' || !body?.editor) {
         throw new Error('formato non valido');
       }
-      const res = await fetch(data.image);
+      const res = await fetch(body.image);
       const blob = await res.blob();
       const restored: EditorState = {
-        stack: Array.isArray(data.editor.stack)
-          ? data.editor.stack.filter((it: any) => it && effectsRegistry[it.effectId])
+        stack: Array.isArray(body.editor.stack)
+          ? body.editor.stack.filter((it: any) => it && effectsRegistry[it.effectId])
           : [],
-        dev: { ...DEFAULT_DEV, ...(data.editor.dev ?? {}) },
+        dev: { ...DEFAULT_DEV, ...(body.editor.dev ?? {}) },
       };
       const url = URL.createObjectURL(blob);
       setImageSource(url);
