@@ -180,6 +180,9 @@ I banchi di prova visivi/GPU restano pagine da aprire in un browser **vero**
   struttura nelle due lingue). Va aggiornato quando cambiano UI, effetti,
   scorciatoie o limiti: è la fonte per la guida e per il sito.
 - Nel manuale è dichiarato che il bilanciamento rapido usa valori fissi.
+- `docs/concorrenti/mondniles.md`: scheda verificata del concorrente principale
+  (modello, prezzi, acquisizione SEO). Aggiornarla solo con dati verificati e
+  datati; i ricavi non sono pubblici e non vanno inventati.
 
 ## Sito (landing)
 
