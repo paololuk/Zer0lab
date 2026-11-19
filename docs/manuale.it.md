@@ -86,6 +86,9 @@ Le ricette sono stack già composti.
 - Click su una card = applica la ricetta (puoi annullare con Ctrl/Cmd+Z).
 - In basso nel pannello: scrivi un nome e **Salva stack** per creare una ricetta personale.
 - Sulla card personale, la **✕** elimina la ricetta.
+- **Scarica ricetta** (icona) salva un file `.z0recipe`: JSON leggibile con nome e stack.
+- **Importa ricetta** ricarica uno o più `.z0recipe`. Se il nome esiste già viene
+  aggiunto un suffisso (` (2)`), nulla viene sovrascritto.
 
 ## 8. Export e Fissa
 

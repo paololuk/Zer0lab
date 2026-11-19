@@ -86,6 +86,9 @@ Recipes are pre-built stacks.
 - Click a card to apply it (Ctrl/Cmd+Z undoes).
 - At the bottom of the panel: type a name and **Save stack** to create a personal recipe.
 - On a personal card, **✕** deletes it.
+- **Download recipe** (icon) saves a `.z0recipe` file: readable JSON with name and stack.
+- **Import recipe** loads one or more `.z0recipe` files. If the name already exists a
+  suffix is added (` (2)`); nothing is overwritten.
 
 ## 8. Export and Fix
 

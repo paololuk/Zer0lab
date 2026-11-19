@@ -193,6 +193,26 @@ test('ricette: applica una ricetta di fabbrica', async ({ page }) => {
   await expect(page.getByText('3 layer attivi')).toBeVisible();
 });
 
+test('ricette: esporta e reimporta .z0recipe', async ({ page }) => {
+  await openRecipes(page);
+  await page.getByText('Cinematic Amber Sunset').click();
+  await openRecipes(page);
+  await page.getByPlaceholder('Nome della ricetta...').fill('Scambio');
+  await page.getByRole('button', { name: 'Salva stack' }).click();
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByTitle('Scarica ricetta').last().click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.z0recipe$/);
+  const file = await download.path();
+
+  await page.getByTitle('Elimina ricetta').click();
+  await expect(page.getByText('Scambio')).toHaveCount(0);
+
+  await page.locator('input[type=file][accept*="z0recipe"]').setInputFiles(file!);
+  await expect(page.getByText('Scambio')).toBeVisible();
+});
+
 test('ricette personali: salva ed elimina', async ({ page }) => {
   await openRecipes(page);
   await page.getByText('Cinematic Amber Sunset').click();

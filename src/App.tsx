@@ -686,6 +686,59 @@ export default function App() {
     localStorage.setItem('zer0lab_custom_presets', JSON.stringify(updated));
   };
 
+  const exportRecipe = (name: string, preset: StackPreset) => {
+    const payload = { schema: 1, kind: 'z0recipe', name, items: preset.items };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'ricetta'}.z0recipe`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    setVaultNotice({ type: 'success', message: t('msg.recipeExported') });
+  };
+
+  const importRecipes = async (file: File) => {
+    try {
+      const data = JSON.parse(await file.text());
+      const list: any[] = Array.isArray(data) ? data : Array.isArray(data?.recipes) ? data.recipes : [data];
+      const updated = { ...savedPresets };
+      let count = 0;
+
+      for (const r of list) {
+        if (!r || typeof r.name !== 'string' || !Array.isArray(r.items) || r.items.length === 0) {
+          throw new Error('ricetta non valida');
+        }
+        const items = r.items.filter((it: any) => it && effectsRegistry[it.effectId]);
+        if (items.length !== r.items.length) throw new Error('effetto sconosciuto');
+
+        const base = r.name.trim().slice(0, 60) || t('ui.recipes.title');
+        let name = base;
+        let n = 2;
+        while (updated[name]) name = `${base} (${n++})`;
+
+        updated[name] = {
+          name,
+          items: items.map((it: any) => ({
+            effectId: it.effectId,
+            enabled: it.enabled !== false,
+            blendMode: typeof it.blendMode === 'string' ? it.blendMode : 'normal',
+            opacity: typeof it.opacity === 'number' ? it.opacity : 1,
+            params: { ...(it.params ?? {}) },
+          })),
+        };
+        count++;
+      }
+
+      setSavedPresets(updated);
+      localStorage.setItem('zer0lab_custom_presets', JSON.stringify(updated));
+      setVaultNotice({ type: 'success', message: t('msg.recipeImported', { n: count }) });
+    } catch (err) {
+      console.error('[zer0lab] import ricetta fallito:', err);
+      setVaultNotice({ type: 'error', message: t('msg.recipeImportFailed') });
+    }
+  };
+
   const readPristineCanvas = (img: HTMLImageElement) => {
     const c = document.createElement('canvas');
     c.width = img.width;
@@ -1586,9 +1639,24 @@ export default function App() {
               <h3 className="font-bold text-stone-100 flex items-center gap-2">
                 <Bookmark className="text-amber-500" size={18} /> {t('ui.recipes.title')}
               </h3>
-              <button onClick={() => setIsRecipesOpen(false)} className="p-1 hover:bg-stone-800 text-stone-400 rounded" title={t('ui.recipes.close')}>
-                <X size={18} />
-              </button>
+              <div className="flex items-center gap-2">
+                <label className="px-2 py-1 bg-stone-800 hover:bg-stone-700 border border-stone-700 rounded text-[11px] text-stone-300 cursor-pointer flex items-center gap-1">
+                  <Upload size={12} /> {t('ui.recipes.import')}
+                  <input
+                    type="file"
+                    accept=".z0recipe,.json,application/json"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (file) void importRecipes(file);
+                    }}
+                  />
+                </label>
+                <button onClick={() => setIsRecipesOpen(false)} className="p-1 hover:bg-stone-800 text-stone-400 rounded" title={t('ui.recipes.close')}>
+                  <X size={18} />
+                </button>
+              </div>
             </div>
 
             <div className="overflow-y-auto flex flex-col gap-5 pr-1">
@@ -1601,8 +1669,15 @@ export default function App() {
                       onClick={() => { applyPreset(preset); setIsRecipesOpen(false); }}
                       className="group rounded-lg overflow-hidden border border-stone-800 bg-stone-950/50 cursor-pointer hover:border-amber-500/70 transition"
                     >
-                      <div className="aspect-[4/3] overflow-hidden bg-stone-950">
+                      <div className="relative aspect-[4/3] overflow-hidden bg-stone-950">
                         <PresetThumb preset={preset} source={originalImage} />
+                        <button
+                          onClick={(e) => { e.stopPropagation(); exportRecipe(name, preset); }}
+                          title={t('ui.recipes.export')}
+                          className="absolute top-1.5 right-1.5 w-6 h-6 rounded bg-stone-950/80 border border-stone-700 text-stone-400 hover:text-amber-400 hover:border-amber-500 text-[10px] flex items-center justify-center"
+                        >
+                          <Download size={12} />
+                        </button>
                       </div>
                       <div className="p-2">
                         <div className="text-xs font-bold text-stone-200 truncate" title={name}>{name}</div>
@@ -1628,6 +1703,13 @@ export default function App() {
                         <div className="aspect-[4/3] overflow-hidden bg-stone-950">
                           <PresetThumb preset={preset} source={originalImage} />
                         </div>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); exportRecipe(name, preset); }}
+                          title={t('ui.recipes.export')}
+                          className="absolute top-1.5 right-9 w-6 h-6 rounded bg-stone-950/80 border border-stone-700 text-stone-400 hover:text-amber-400 hover:border-amber-500 text-[10px] flex items-center justify-center"
+                        >
+                          <Download size={12} />
+                        </button>
                         <button
                           onClick={(e) => { e.stopPropagation(); deleteCustomPreset(name); }}
                           title={t('ui.recipes.delete')}
