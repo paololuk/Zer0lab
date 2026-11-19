@@ -100,8 +100,9 @@ Recipes are pre-built stacks.
   - with a secret in the Vault, PNG is mandatory.
 - **Fix the print**: bakes stack and adjustments into the image and empties the stack.
   **It is irreversible** and clears the history: export first if you want to keep the project.
-- **Project**: export/import `.z0lab` (image + stack + adjustments) and create a
+- **Project**: export/import `.z0lab` (archive with image + stack + adjustments) and create a
   **New project** (double click to confirm, also clears autosave).
+  `.z0lab` files created with older versions remain importable.
 
 ## 9. ISF export
 

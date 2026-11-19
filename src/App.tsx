@@ -13,6 +13,7 @@ import { loadProject, saveEditorState, saveProjectImage, clearProject } from './
 import { GPU_EFFECTS } from './render/shaders';
 import { DEFAULT_IMAGE_PATH } from './defaultImage';
 import { buildIsfEffect } from './isf';
+import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate';
 
 const BLEND_MODES = [
   { label: 'Normal', value: 'normal' },
@@ -905,24 +906,29 @@ export default function App() {
       }
       if (!blob) throw new Error('immagine non disponibile');
 
-      const source = blob;
-      const image = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(source);
-      });
-
-      const payload = {
+      // v2: contenitore ZIP con manifest + immagine (niente base64, -33%).
+      const imgBytes = new Uint8Array(await blob.arrayBuffer());
+      const mime = blob.type || 'image/jpeg';
+      const ext = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
+      const assetPath = `assets/source.${ext}`;
+      const manifest = {
         format: 'z0',
-        version: 1,
+        version: 2,
         kind: 'project',
         app: 'vol1',
         createdWith: __APP_VERSION__,
         createdAt: new Date().toISOString(),
-        payload: { editor, image },
+        payload: { editor },
+        assets: [{ path: assetPath, role: 'source', mime }],
       };
-      const file = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      const zip = zipSync(
+        {
+          'manifest.json': strToU8(JSON.stringify(manifest, null, 2)),
+          [assetPath]: imgBytes,
+        },
+        { level: 0 },
+      );
+      const file = new Blob([zip], { type: 'application/zip' });
       const url = URL.createObjectURL(file);
       const a = document.createElement('a');
       a.href = url;
@@ -966,21 +972,46 @@ export default function App() {
 
   const importProjectFile = async (file: File) => {
     try {
-      const data = JSON.parse(await file.text());
-      // Nuovo envelope Z0, con fallback ai file legacy {schema:1, editor, image}.
-      if (data?.format && data.format !== 'z0') throw new Error('formato non valido');
-      if (data?.format === 'z0' && data.version > 1) throw new Error('versione non supportata');
-      const body = data?.format === 'z0' ? data.payload : data;
-      if (typeof body?.image !== 'string' || !body?.editor) {
-        throw new Error('formato non valido');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const isZip = bytes.length > 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
+
+      let data: any;
+      let blob: Blob;
+      let editorSrc: any;
+
+      if (isZip) {
+        // v2: ZIP con manifest.json + assets/source.*
+        const entries = unzipSync(bytes);
+        const manifestRaw = entries['manifest.json'];
+        if (!manifestRaw) throw new Error('manifest mancante');
+        data = JSON.parse(strFromU8(manifestRaw));
+        if (data?.format !== 'z0' || data?.kind !== 'project') throw new Error('formato non valido');
+        if (data.version > 2) throw new Error('versione non supportata');
+
+        const asset = Array.isArray(data.assets)
+          ? data.assets.find((a: any) => a && a.role === 'source' && typeof a.path === 'string')
+          : undefined;
+        if (!asset || !entries[asset.path]) throw new Error('immagine mancante');
+        blob = new Blob([entries[asset.path]], { type: asset.mime || 'image/jpeg' });
+        editorSrc = data.payload?.editor;
+      } else {
+        // legacy: JSON {schema:1} oppure envelope v1 con immagine data URL
+        data = JSON.parse(strFromU8(bytes));
+        if (data?.format && data.format !== 'z0') throw new Error('formato non valido');
+        if (data?.format === 'z0' && data.version > 1) throw new Error('versione non supportata');
+        const body = data?.format === 'z0' ? data.payload : data;
+        if (typeof body?.image !== 'string') throw new Error('formato non valido');
+        const res = await fetch(body.image);
+        blob = await res.blob();
+        editorSrc = body.editor;
       }
-      const res = await fetch(body.image);
-      const blob = await res.blob();
+
+      if (!editorSrc) throw new Error('formato non valido');
       const restored: EditorState = {
-        stack: Array.isArray(body.editor.stack)
-          ? body.editor.stack.filter((it: any) => it && effectsRegistry[it.effectId])
+        stack: Array.isArray(editorSrc.stack)
+          ? editorSrc.stack.filter((it: any) => it && effectsRegistry[it.effectId])
           : [],
-        dev: { ...DEFAULT_DEV, ...(body.editor.dev ?? {}) },
+        dev: { ...DEFAULT_DEV, ...(editorSrc.dev ?? {}) },
       };
       const url = URL.createObjectURL(blob);
       setImageSource(url);

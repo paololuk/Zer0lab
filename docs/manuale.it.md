@@ -100,8 +100,9 @@ Le ricette sono stack già composti.
   - con un segreto nel Vault il PNG è obbligatorio.
 - **Fissa la stampa**: cuoce stack e adjustments nell'immagine e svuota lo stack.
   **È irreversibile** e azzera la cronologia: esporta prima se vuoi conservare il progetto.
-- **Progetto**: esporta/importa `.z0lab` (immagine + stack + regolazioni) e crea un
+- **Progetto**: esporta/importa `.z0lab` (archivio con immagine + stack + regolazioni) e crea un
   **Nuovo progetto** (doppio click per conferma, azzera anche il salvataggio automatico).
+  I file `.z0lab` creati con versioni precedenti restano importabili.
 
 ## 9. Export ISF
 

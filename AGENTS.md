@@ -16,6 +16,8 @@ documenti, chat esportate, `zer0core` e il Vol.2 — non è il codice del Vol.1.
 - Percorso GPU WebGL con **parità** rispetto a Canvas2D (`src/render/`,
   `src/gpuparity.ts`).
 - `dist/` è committato: se cambi il codice, rigeneralo.
+- `fflate` è l'unica dipendenza extra oltre React/lucide: serve per lo ZIP del
+  formato progetto v2 (`.z0lab`). Non aggiungerne altre per il formato.
 
 ## Comandi
 

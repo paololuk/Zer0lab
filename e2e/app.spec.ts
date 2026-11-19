@@ -71,11 +71,17 @@ test('progetto: export .z0lab, nuovo, import', async ({ page }) => {
   expect(file).toBeTruthy();
 
   const fs = await import('node:fs/promises');
-  const z0 = JSON.parse(await fs.readFile(file!, 'utf8'));
+  const buf = await fs.readFile(file!);
+  expect(buf.subarray(0, 2).toString('latin1')).toBe('PK');
+
+  const { unzipSync, strFromU8 } = await import('fflate');
+  const entries = unzipSync(new Uint8Array(buf));
+  const z0 = JSON.parse(strFromU8(entries['manifest.json']));
   expect(z0.format).toBe('z0');
-  expect(z0.version).toBe(1);
+  expect(z0.version).toBe(2);
   expect(z0.kind).toBe('project');
-  expect(typeof z0.payload.image).toBe('string');
+  expect(z0.assets[0].role).toBe('source');
+  expect(entries[z0.assets[0].path].length).toBeGreaterThan(1000);
 
   await page.getByRole('button', { name: 'Nuovo progetto' }).click();
   await page.getByRole('button', { name: /Confermi/ }).click();
@@ -84,6 +90,18 @@ test('progetto: export .z0lab, nuovo, import', async ({ page }) => {
   await page.getByRole('button', { name: 'Progetto' }).click();
   await page.locator('input[type=file][accept*=".z0lab"]').setInputFiles(file!);
   await expect(page.getByText('1 layer attivo')).toBeVisible();
+  await expect(page.getByText(/Progetto importato/)).toBeVisible();
+});
+
+test('progetto: importa un file legacy schema 1', async ({ page }) => {
+  const fs = await import('node:fs/promises');
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const legacy = JSON.stringify({ schema: 1, savedAt: Date.now(), editor: { stack: [], dev: {} }, image: png });
+  const path = '/tmp/opencode/legacy-e2e.z0lab';
+  await fs.writeFile(path, legacy);
+
+  await page.getByRole('button', { name: 'Progetto', exact: true }).click();
+  await page.locator('input[type=file][accept*=".z0lab"]').setInputFiles(path);
   await expect(page.getByText(/Progetto importato/)).toBeVisible();
 });
 
