@@ -10,6 +10,7 @@
 
 import { QUAD_VERT, BLIT_FRAG, BLEND_FRAG, BLEND_INDEX, GPU_EFFECTS } from './shaders';
 import type { EffectParameter } from '../effects/types';
+import { createTarget, hdrAvailable, FilmPass, type FilmLook, type RenderTarget } from './film';
 
 interface ParamSpec {
   id: string;
@@ -83,6 +84,14 @@ export class ShaderSurface {
 
   /** Canvas interno su cui la GPU disegna; l'engine lo copia sul canvas di destinazione. */
   readonly canvas: HTMLCanvasElement;
+  /** Finitura condivisa col Vol.2 (esposizione, tonemap, dither). */
+  private filmPass: FilmPass | null = null;
+  private filmLook: Partial<FilmLook> = { exposure: 1, tonemap: 'none', dither: 0.5 };
+  private hdrOk = false;
+  private capTex: WebGLTexture | null = null;
+  private capFbo: WebGLFramebuffer | null = null;
+  private capW = 0;
+  private capH = 0;
 
   constructor() {
     const c = document.createElement('canvas');
@@ -95,6 +104,8 @@ export class ShaderSurface {
     }) as WebGL2RenderingContext | null;
     if (!gl) throw new Error('WebGL2 non disponibile');
     this.gl = gl;
+    this.hdrOk = hdrAvailable(gl);
+    this.filmPass = new FilmPass(gl);
 
     this.blit = this.build(QUAD_VERT, BLIT_FRAG);
     this.blitTex = this.blit ? gl.getUniformLocation(this.blit, 'u_tex') : null;
@@ -155,31 +166,19 @@ ${body}
     this.w = w;
     this.h = h;
 
-    const mkTex = (): WebGLTexture => {
-      const t = gl.createTexture()!;
-      gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      return t;
-    };
-    const mkFbo = (t: WebGLTexture): WebGLFramebuffer => {
-      const f = gl.createFramebuffer()!;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
-      return f;
-    };
-
+    // 16F quando la GPU lo permette: gli effetti che AGGIUNGONO luce
+    // (halation, film stock, bloom) hanno spazio sopra 1.0, e il tonemap
+    // finale decide cosa diventa bianco invece di tagliarlo prima.
     for (const t of [this.texA, this.texB, this.texP, this.texQ, this.texR]) if (t) gl.deleteTexture(t);
     for (const f of [this.fboA, this.fboB, this.fboP, this.fboQ, this.fboR]) if (f) gl.deleteFramebuffer(f);
 
-    this.texA = mkTex(); this.fboA = mkFbo(this.texA);
-    this.texB = mkTex(); this.fboB = mkFbo(this.texB);
-    this.texP = mkTex(); this.fboP = mkFbo(this.texP);
-    this.texQ = mkTex(); this.fboQ = mkFbo(this.texQ);
-    this.texR = mkTex(); this.fboR = mkFbo(this.texR);
+    const T = (): RenderTarget => createTarget(gl, w, h, this.hdrOk);
+    const a = T(), b = T(), pp = T(), qq = T(), rr = T();
+    this.texA = a.tex; this.fboA = a.fbo;
+    this.texB = b.tex; this.fboB = b.fbo;
+    this.texP = pp.tex; this.fboP = pp.fbo;
+    this.texQ = qq.tex; this.fboQ = qq.fbo;
+    this.texR = rr.tex; this.fboR = rr.fbo;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
@@ -301,6 +300,11 @@ ${body}
   private finalTex: WebGLTexture | null = null;
   private finalFbo: WebGLFramebuffer | null = null;
 
+  /** Imposta la finitura (esposizione / tonemap / dither). */
+  setFilm(look?: Partial<FilmLook>): void {
+    if (look) this.filmLook = { ...this.filmLook, ...look };
+  }
+
   /** Disegna il risultato sul canvas interno (poi l'engine lo copia sul target 2D). */
   present(w: number, h: number): void {
     const gl = this.gl;
@@ -308,6 +312,12 @@ ${body}
     if (target.width !== w || target.height !== h) { target.width = w; target.height = h; }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, w, h);
+    // Se la passata film è pronta chiude lei il quadro (esposizione, curva,
+    // dither); altrimenti si torna al blit storico.
+    if (this.filmPass?.ready && this.finalTex) {
+      this.filmPass.draw(this.finalTex, w, h, this.filmLook, performance.now() / 1000);
+      return;
+    }
     gl.useProgram(this.blit);
     this.bindTex(0, this.finalTex);
     if (this.blitTex) gl.uniform1i(this.blitTex, 0);
@@ -317,7 +327,23 @@ ${body}
   /** Legge i pixel del risultato (righe dall'alto, pronte per ImageData/export). */
   readPixels(w: number, h: number): Uint8ClampedArray {
     const gl = this.gl;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.finalFbo);
+    if (this.hdrOk && this.finalTex) {
+      // 16F non si legge come byte: copia clampata in un target 8-bit.
+      if (this.capW !== w || this.capH !== h || !this.capTex) {
+        if (this.capTex) gl.deleteTexture(this.capTex);
+        if (this.capFbo) gl.deleteFramebuffer(this.capFbo);
+        const t = createTarget(gl, w, h, false);
+        this.capTex = t.tex; this.capFbo = t.fbo; this.capW = w; this.capH = h;
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.capFbo);
+      gl.viewport(0, 0, w, h);
+      gl.useProgram(this.blit);
+      this.bindTex(0, this.finalTex);
+      if (this.blitTex) gl.uniform1i(this.blitTex, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    } else {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.finalFbo);
+    }
     const bottomUp = new Uint8ClampedArray(w * h * 4);
     gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, bottomUp);
     // WebGL ha l'origine in basso: ribaltiamo riga per riga.

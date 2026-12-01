@@ -3,6 +3,7 @@ import type { EffectDefinition, EffectParameter } from './effects/types';
 import { embedSecret, type SecretPayload } from './lib/steganography';
 import { getScratch } from './lib/scratch';
 import { ShaderSurface, type GpuLayer } from './render/ShaderSurface';
+import type { FilmLook } from './render/film';
 import { GPU_EFFECTS, GPU_WORTH_IT, BLEND_INDEX } from './render/shaders';
 
 /* ------------------------------------------------------------------ */
@@ -47,6 +48,11 @@ export interface RenderOptions {
    * (con ripiego su Canvas2D se WebGL2 o lo stack non sono supportati).
    */
   backend?: 'auto' | 'canvas' | 'gpu';
+  /**
+   * Finitura condivisa col Vol.2: esposizione, curva delle alte luci, dither.
+   * Default: dither leggero, nessuna curva (il look storico non cambia).
+   */
+  film?: Partial<FilmLook>;
 }
 
 export interface RenderStats {
@@ -323,6 +329,7 @@ function renderStackGpu(
     });
   }
 
+  surface.setFilm(opts.film);
   surface.renderStack(base.canvas, layers, cw, ch);
   surface.present(cw, ch);
 
