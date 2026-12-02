@@ -12,11 +12,17 @@ const DITH = Number(qs.get('dither') ?? 0.5);
 
 const DEV = { enabled: true, exposure: 0, contrast: 0, brightness: 0, highlights: 0, shadows: 0, rotation: 0, curve: 'linear' };
 
+const EFFECT = qs.get('effect') ?? 'halation';
 const stack: LayerSpec[] = [
-  {
-    effectId: 'halation', enabled: true, blendMode: 'screen', opacity: 1,
-    params: { threshold: 200, radius: 14, intensity: 1.6, tint: 'classic' },
-  },
+  EFFECT === 'film'
+    ? {
+        effectId: 'film_stock', enabled: true, blendMode: 'normal', opacity: 1,
+        params: { stock: 'ambra400', intensity: 100, grain: 100, halation: 150, tiraggio: 0 },
+      }
+    : {
+        effectId: 'halation', enabled: true, blendMode: 'screen', opacity: 1,
+        params: { threshold: 200, radius: 14, intensity: 1.6, tint: 'classic' },
+      },
 ];
 
 function panel(title: string, sub: string): { canvas: HTMLCanvasElement; box: HTMLElement } {

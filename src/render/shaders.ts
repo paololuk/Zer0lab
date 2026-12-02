@@ -250,15 +250,14 @@ void main() {
     id: 'halation',
     passes: [
       /* glsl */ `
+// Dominio 0..1 (non più 0..255): il headroom sopra 1.0 resta vivo per il
+// tonemap finale. u_threshold arriva ancora in scala 0..255 dallo slider.
 void main() {
-  vec3 c = texture(u_img, vUv).rgb * 255.0;
+  vec3 c = texture(u_img, vUv).rgb;
+  float thr = clamp(u_threshold / 255.0, 0.0, 0.995);
   float lum = dot(c, vec3(0.299, 0.587, 0.114));
-  if (lum > u_threshold) {
-    float factor = (lum - u_threshold) / (255.0 - u_threshold);
-    fragColor = vec4(c * factor / 255.0, 1.0);
-  } else {
-    fragColor = vec4(0.0, 0.0, 0.0, 1.0);
-  }
+  float factor = (lum - thr) / (1.0 - thr);
+  fragColor = (factor > 0.0) ? vec4(c * factor, 1.0) : vec4(0.0, 0.0, 0.0, 1.0);
 }`,
       /* glsl */ `
 void main() {
@@ -289,17 +288,18 @@ void main() {
   fragColor = vec4(sum / max(count, 1.0), 1.0);
 }`,
       /* glsl */ `
+// NIENTE cap a 1.0: l'alone si SOMMA alla luce. Con la finitura film accesa
+// il tonemap decide poi quanto diventa bianco; senza, il canvas clampa come
+// sempre e il risultato è identico a prima.
 void main() {
-  vec3 orig = texture(u_src, vUv).rgb * 255.0;
-  vec3 g = texture(u_img, vUv).rgb * 255.0;
+  vec3 orig = texture(u_src, vUv).rgb;
+  vec3 g = texture(u_img, vUv).rgb;
   vec3 tint = u_tint == 0 ? vec3(1.4, 0.6, 0.3)
             : u_tint == 1 ? vec3(1.4, 0.9, 0.1)
             :               vec3(1.5, 0.4, 1.2);
   vec3 glow = g * tint * u_intensity;
-  vec3 outc = (glow.r > 1.0 || glow.g > 1.0 || glow.b > 1.0)
-    ? min(vec3(255.0), orig + glow)
-    : orig;
-  fragColor = vec4(outc / 255.0, 1.0);
+  vec3 outc = orig + glow;
+  fragColor = vec4(outc, 1.0);
 }`,
     ],
   },
@@ -889,10 +889,14 @@ float fhash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.54
 void main() {
   FilmP p = loadFilm(u_stock);
   vec3 base = texture(u_src, vUv).rgb;
-  vec3 c = mix(base, filmColor(base, p), clamp(u_intensity / 100.0, 0.0, 1.0));
+  // Il grading è una curva da spazio display: si applica alla parte 0..1.
+  // Quello che sta SOPRA 1.0 non si perde: si porta avanti e lo chiude il tonemap.
+  vec3 dentro = min(base, vec3(1.0));
+  vec3 sopra = max(base - vec3(1.0), 0.0);
+  vec3 c = mix(dentro, filmColor(dentro, p), clamp(u_intensity / 100.0, 0.0, 1.0)) + sopra;
   vec3 h = texture(u_img, vUv).rgb;
   vec3 glow = h * p.halTint * (p.halAmt * u_halation / 100.0);
-  if (max(max(glow.r, glow.g), glow.b) > (1.0 / 255.0)) c = min(vec3(1.0), c + glow);
+  if (max(max(glow.r, glow.g), glow.b) > (1.0 / 255.0)) c = c + glow;
   float gAmt = p.grain * (u_grain / 100.0) * 0.16 * max(0.0, 1.0 + max(u_tiraggio, 0.0)*0.30 + min(u_tiraggio, 0.0)*0.30);
   if (gAmt > 0.001) {
     float B = max(1.0, floor(p.grainSize * resolution.x + 0.5));
@@ -900,7 +904,7 @@ void main() {
     float n = (fhash(blk) - 0.5) * gAmt;
     float l = dot(c, vec3(0.299, 0.587, 0.114));
     float w = 0.4 + 0.6 * (1.0 - abs(2.0*l - 1.0));
-    c = clamp(c + n * w, 0.0, 1.0);
+    c = max(c + n * w, 0.0);
   }
   fragColor = vec4(c, 1.0);
 }`;
