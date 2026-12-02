@@ -38,6 +38,9 @@ const it: Dict = {
   'ui.adjustments.reset': 'Reset',
   'ui.adjustments.bypassTitle': 'Bypass Adjustments ON/OFF',
   'ui.adjustments.exposure': 'Exposure',
+  'ui.film.title': 'Compressione delle alte luci (ACES) e dither: niente bianchi tagliati',
+  'ui.film.exposure': 'Esposizione',
+  'ui.film.hint': 'Le alte luci mantengono il colore invece di diventare bianco piatto. Se la foto si spegne, alza l\'esposizione.',
   'ui.adjustments.contrast': 'Contrast',
   'ui.adjustments.brightness': 'Brightness',
   'ui.adjustments.highlights': 'Highlights',
@@ -257,6 +260,9 @@ const it: Dict = {
 };
 
 const en: Dict = {
+  'ui.film.title': 'Highlight rolloff (ACES) and dither: no clipped whites',
+  'ui.film.exposure': 'Exposure',
+  'ui.film.hint': 'Highlights keep their colour instead of turning flat white. If the photo looks dim, raise the exposure.',
   'ui.effects.darkroomLegend': '🔴 = darkroom tool',
   'ui.header.vault.title': 'Darkroom Vault: LSB steganography',
   'ui.header.video.title': 'Zer0lab Vol. 1 Video: Datamosh Lab',

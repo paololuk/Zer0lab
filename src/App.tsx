@@ -269,6 +269,22 @@ export default function App() {
   const [hydrated, setHydrated] = useState<boolean>(false);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [newArmed, setNewArmed] = useState<boolean>(false);
+
+  // FINITURA FILMICA (modulo condiviso col Vol.2): esposizione + ACES + dither.
+  // Spenta = look di sempre. Ricordata tra le sessioni.
+  const [filmOn, setFilmOn] = useState<boolean>(
+    () => localStorage.getItem('zer0lab_film') === '1',
+  );
+  const [filmExposure, setFilmExposure] = useState<number>(() => {
+    const v = parseFloat(localStorage.getItem('zer0lab_film_exposure') ?? '');
+    return Number.isFinite(v) ? Math.min(2, Math.max(0.3, v)) : 0.9;
+  });
+  useEffect(() => { localStorage.setItem('zer0lab_film', filmOn ? '1' : '0'); }, [filmOn]);
+  useEffect(() => { localStorage.setItem('zer0lab_film_exposure', String(filmExposure)); }, [filmExposure]);
+  const film = useMemo(
+    () => (filmOn ? { exposure: filmExposure, tonemap: 'aces' as const, dither: 0.5 } : undefined),
+    [filmOn, filmExposure],
+  );
   
   const [history, dispatch] = useReducer(historyReducer, initialHistoryState);
   const editor = history.present;
@@ -522,6 +538,7 @@ export default function App() {
       dev,
       scale: previewScale,
       embed: vaultPayload,
+      film,
     });
 
     if (import.meta.env.DEV) {
@@ -529,7 +546,7 @@ export default function App() {
     }
 
     setHistogramData(computeHistogram(canvas));
-  }, [originalImage, stack, dev, previewScale, vaultPayload]);
+  }, [originalImage, stack, dev, previewScale, vaultPayload, film]);
 
   const loadImageFile = (file: File) => {
     const looksLikeImage =
@@ -819,7 +836,7 @@ export default function App() {
 
     const out = document.createElement('canvas');
     try {
-      renderStack(out, { source: originalImage, stack, dev, scale: 1, embed: vaultPayload });
+      renderStack(out, { source: originalImage, stack, dev, scale: 1, embed: vaultPayload, film });
     } catch (e) {
       console.error(e);
       setVaultNotice({ type: 'error', message: t('msg.exportRenderFailed') });
@@ -855,7 +872,7 @@ export default function App() {
     }
 
     const out = document.createElement('canvas');
-    renderStack(out, { source: originalImage, stack, dev, scale: 1, backend: 'auto' });
+    renderStack(out, { source: originalImage, stack, dev, scale: 1, backend: 'auto', film });
     const blob = await new Promise<Blob | null>((res) => out.toBlob(res, 'image/png'));
     out.width = 0;
     out.height = 0;
@@ -1253,6 +1270,35 @@ export default function App() {
                 <span className="text-[10px] text-stone-400 font-mono">{t('ui.adjustments.shadows')}: {devShadows > 0 ? `+${devShadows}` : devShadows}</span>
                 <RangeInput min={-100} max={100} value={devShadows} onChange={setDevShadows} className="accent-amber-500 h-1 bg-stone-800 rounded" />
               </div>
+            </div>
+
+            {/* Finitura filmica */}
+            <div className="flex flex-col gap-2 pt-1 border-t border-stone-800">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] text-stone-400 font-mono">🎞 FILM (HDR)</span>
+                <button
+                  onClick={() => setFilmOn(!filmOn)}
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono border transition ${
+                    filmOn
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
+                      : 'bg-stone-800 text-stone-500 border-stone-700'
+                  }`}
+                  title={t('ui.film.title')}
+                >
+                  {filmOn ? 'ON' : 'OFF'}
+                </button>
+              </div>
+              {filmOn && (
+                <div className="flex flex-col gap-1">
+                  <span className="text-[10px] text-stone-400 font-mono">
+                    {t('ui.film.exposure')}: {filmExposure.toFixed(2)}×
+                  </span>
+                  <RangeInput min={0.3} max={2} step={0.05} value={filmExposure} onChange={setFilmExposure} className="accent-amber-500 h-1 bg-stone-800 rounded" />
+                </div>
+              )}
+              <p className="text-[9px] text-stone-500 leading-snug">
+                {t('ui.film.hint')}
+              </p>
             </div>
 
             {/* Tone Curves */}

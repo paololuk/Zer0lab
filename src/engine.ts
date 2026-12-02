@@ -266,11 +266,9 @@ export function lastGpuError(): string | null {
 const GPU_PARAM_TYPES = new Set(['slider', 'boolean', 'select', 'string', 'color']);
 
 function gpuSupport(stack: LayerSpec[]): { capable: boolean; worthIt: boolean } {
-  let any = false;
   let worth = false;
   for (const layer of stack) {
     if (!layer.enabled) continue;
-    any = true;
     const def = effectsRegistry[layer.effectId];
     if (!def || !GPU_EFFECTS[layer.effectId]) return { capable: false, worthIt: false };
     if (!(layer.blendMode in BLEND_INDEX)) return { capable: false, worthIt: false };
@@ -279,7 +277,9 @@ function gpuSupport(stack: LayerSpec[]): { capable: boolean; worthIt: boolean } 
     }
     if (GPU_WORTH_IT.has(layer.effectId)) worth = true;
   }
-  return { capable: any, worthIt: worth };
+  // Stack vuoto = niente di incompatibile: la GPU può comunque servire alla
+  // finitura film (esposizione/ACES/dither), che vive solo lì.
+  return { capable: true, worthIt: worth };
 }
 
 function renderStackGpu(
@@ -368,7 +368,10 @@ export function renderStack(target: HTMLCanvasElement, opts: RenderOptions): Ren
   const surface = backend === 'canvas' ? null : getSurface();
   if (surface) {
     const sup = gpuSupport(opts.stack);
-    const useGpu = backend === 'gpu' ? sup.capable : sup.capable && sup.worthIt;
+    // La finitura film (esposizione/ACES/dither) esiste solo sulla GPU:
+    // se è accesa, la GPU serve anche quando lo stack da solo non la giustifica.
+    const filmRichiedeGpu = !!opts.film && opts.film.tonemap === 'aces';
+    const useGpu = backend === 'gpu' ? sup.capable : sup.capable && (sup.worthIt || filmRichiedeGpu);
     if (useGpu) {
       try {
         return renderStackGpu(target, opts, scale, surface);
