@@ -42,7 +42,7 @@ const numbers = [
   ['20', 'effetti'],
   ['7', 'strumenti da camera oscura'],
   ['100 px', 'blur massimo'],
-  ['0', 'installazioni'],
+  ['38', 'ricette'],
 ];
 
 export default function App() {
@@ -87,7 +87,7 @@ export default function App() {
             </h1>
             <p className="mt-6 max-w-xl text-sm leading-relaxed text-stone-400">
               Effetti fotografici non distruttivi, uno stack di layer e ricette pronte.
-              Anteprima veloce, export a piena risoluzione. Nessuna installazione, nessun account.
+              Anteprima veloce, export a piena risoluzione. Gira nel browser, senza account.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <a
