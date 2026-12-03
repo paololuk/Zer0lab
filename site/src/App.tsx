@@ -1,4 +1,10 @@
+import { useState } from 'react';
+import { ricette, type Ricetta } from './recipes';
+
 const DEMO = 'https://zer0lab.vercel.app/';
+const BASE = import.meta.env.BASE_URL;
+const SOGGETTI = ['ritratto', 'citta', 'paesaggio'] as const;
+type Soggetto = typeof SOGGETTI[number];
 
 const features = [
   {
@@ -40,6 +46,9 @@ const numbers = [
 ];
 
 export default function App() {
+  const [soggetto, setSoggetto] = useState<Soggetto>('ritratto');
+  const [scelta, setScelta] = useState<Ricetta | null>(null);
+
   return (
     <div className="min-h-screen bg-stone-950 text-stone-100">
       {/* HEADER */}
@@ -52,6 +61,7 @@ export default function App() {
           </a>
           <nav className="flex items-center gap-4 text-xs text-stone-400">
             <a className="hidden hover:text-amber-400 sm:block" href="#cosa">Cosa fa</a>
+            <a className="hidden hover:text-amber-400 sm:block" href="#ricette">Ricette</a>
             <a className="hidden hover:text-amber-400 sm:block" href="#manifesto">Manifesto</a>
             <a className="hidden hover:text-amber-400 sm:block" href="#numeri">Numeri</a>
             <a
@@ -140,6 +150,55 @@ export default function App() {
           </div>
         </section>
 
+        {/* RICETTE */}
+        <section id="ricette" className="border-t border-stone-800/80">
+          <div className="mx-auto max-w-6xl px-6 py-16">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 className="text-xs uppercase tracking-[0.3em] text-stone-500">Ricette</h2>
+                <p className="mt-3 max-w-xl text-sm leading-relaxed text-stone-400">
+                  {ricette.length} stack pronti, ognuno provato su tre soggetti: ritratto, città, paesaggio.
+                  Clicca una ricetta per vederla grande e leggere cosa fa.
+                </p>
+              </div>
+              <div className="flex gap-1 rounded-lg border border-stone-800 bg-stone-900/50 p-1">
+                {SOGGETTI.map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => setSoggetto(s)}
+                    className={`rounded px-3 py-1.5 text-[11px] font-bold uppercase tracking-widest transition ${
+                      soggetto === s ? 'bg-amber-500 text-stone-950' : 'text-stone-400 hover:text-amber-300'
+                    }`}
+                  >
+                    {s === 'citta' ? 'Città' : s}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {ricette.map((r) => (
+                <button
+                  key={r.id}
+                  onClick={() => setScelta(r)}
+                  className="group overflow-hidden rounded-lg border border-stone-800 bg-stone-900/40 text-left transition hover:border-amber-500/50"
+                >
+                  <img
+                    src={`${BASE}ricette/${soggetto}/${r.id}.jpg`}
+                    alt={`${r.nome} su ${soggetto}`}
+                    loading="lazy"
+                    className="aspect-square w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                  />
+                  <div className="p-3">
+                    <div className="text-[13px] font-bold leading-tight">{r.nome}</div>
+                    <div className="mt-0.5 text-[10px] uppercase tracking-widest text-stone-500">{r.gruppo}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
         {/* MANIFESTO */}
         <section id="manifesto" className="border-t border-stone-800/80">
           <div className="mx-auto max-w-6xl px-6 py-16">
@@ -198,6 +257,52 @@ export default function App() {
           </span>
         </div>
       </footer>
+
+      {scelta && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-6"
+          onClick={() => setScelta(null)}
+        >
+          <div
+            className="max-h-[92vh] w-full max-w-4xl overflow-auto rounded-xl border border-stone-700 bg-stone-950 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="grid sm:grid-cols-2">
+              <img
+                src={`${BASE}ricette/${soggetto}/${scelta.id}.jpg`}
+                alt={`${scelta.nome} su ${soggetto}`}
+                className="max-h-[70vh] w-full object-cover sm:max-h-none"
+              />
+              <div className="flex flex-col p-6">
+                <div className="text-[10px] uppercase tracking-[0.25em] text-amber-500/80">{scelta.gruppo}</div>
+                <h3 className="mt-1 text-2xl font-bold">{scelta.nome}</h3>
+                <p className="mt-3 text-[13px] leading-relaxed text-stone-400">{scelta.lunga || scelta.breve}</p>
+                <div className="mt-4 flex flex-wrap gap-1.5">
+                  {scelta.stack.map((e) => (
+                    <span key={e} className="rounded border border-stone-700 px-2 py-0.5 text-[10px] text-stone-300">
+                      {e}
+                    </span>
+                  ))}
+                </div>
+                <div className="mt-auto flex gap-3 pt-6">
+                  <a
+                    href={DEMO}
+                    className="rounded bg-amber-500 px-4 py-2 text-xs font-bold text-stone-950 transition hover:bg-amber-400"
+                  >
+                    Provala nella demo →
+                  </a>
+                  <button
+                    onClick={() => setScelta(null)}
+                    className="rounded border border-stone-700 px-4 py-2 text-xs text-stone-300 transition hover:border-stone-500"
+                  >
+                    Chiudi
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
