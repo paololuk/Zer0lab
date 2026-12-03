@@ -118,5 +118,25 @@
     "nome": "Thermal Receipt Scan",
     "breve": "Scontrino termico: bianco e nero, carta, grana.",
     "lunga": "Soglia di stampa, carta termica e grana: l'immagine diventa un documento di cassa. È la ricetta più concettuale: toglie il colore e restituisce un oggetto. Da usare quando il contenuto conta più della forma."
+  },
+  "recipe.telescrivente": {
+    "nome": "Telescrivente",
+    "breve": "L'immagine diventa un terminale: caratteri ambra su pellicola.",
+    "lunga": "Un fax arrivato dal futuro: la foto si scompone in caratteri ambra, poi film, stampa e scanline. L'ASCII qui non è un filtro, è il modo in cui il soggetto viene trasmesso. Da usare su ritratti frontali e primi piani, dove la forma del viso resta leggibile anche a caratteri."
+  },
+  "recipe.tessere-al-sole": {
+    "nome": "Tessere al Sole",
+    "breve": "Mattoncini al posto dei pixel, luce da cartolina mediterranea.",
+    "lunga": "Il mosaico non è un pixelate: ogni tessera ha un lato in luce e uno in ombra, e il soggetto resta leggibile da lontano. Qui sta dentro una pellicola calda e una stampa morbida: l'effetto è un souvenir, non un videogioco. Funziona su architetture, panorami, figure intere."
+  },
+  "recipe.stillicidio": {
+    "nome": "Stillicidio",
+    "breve": "La luce cola verso il basso: pixel ordinati come vernice che scende.",
+    "lunga": "Il pixel sorting ordina le colonne per luminanza oltre soglia: non è un glitch, è materia che cola. Con l'halation sopra, le colature prendono un alone caldo. Da usare su controluce e verticali; su un volto intero diventa illeggibile."
+  },
+  "recipe.maelstrom": {
+    "nome": "Maelstrom",
+    "breve": "L'immagine si torce in un vortice: il centro si stringe, i bordi seguono.",
+    "lunga": "Una distorsione a pizzico che risucchia il centro della scena, con la grana che tiene insieme la materia. È l'incidente controllato: serve quando la composizione è troppo ordinata. Meglio su fondi e paesaggi che su volti."
   }
 }
