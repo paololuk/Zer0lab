@@ -62,6 +62,7 @@ export default function App() {
           <nav className="flex items-center gap-4 text-xs text-stone-400">
             <a className="hidden hover:text-amber-400 sm:block" href="#cosa">Cosa fa</a>
             <a className="hidden hover:text-amber-400 sm:block" href="#ricette">Ricette</a>
+            <a className="hidden hover:text-amber-400 sm:block" href="./effetti/">Effetti</a>
             <a className="hidden hover:text-amber-400 sm:block" href="#manifesto">Manifesto</a>
             <a className="hidden hover:text-amber-400 sm:block" href="#numeri">Numeri</a>
             <a
