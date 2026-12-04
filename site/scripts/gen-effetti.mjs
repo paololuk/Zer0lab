@@ -36,20 +36,27 @@ h1{font-size:clamp(30px,5vw,44px);line-height:1.05;letter-spacing:-.02em;margin:
 .body{color:#a8a29e;max-width:66ch}
 .body p{margin:0 0 14px}
 .rule{height:1px;background:linear-gradient(90deg,#f59e0b55,transparent);margin:34px 0}
+.confronto{display:grid;grid-template-columns:1fr;gap:12px;margin:8px 0 30px}
+@media(min-width:640px){.confronto{grid-template-columns:1fr 1fr}}
+.confronto figure{margin:0;border:1px solid #292524;border-radius:8px;overflow:hidden;background:#141210}
+.confronto img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover}
+.confronto figcaption{padding:7px 10px;font-size:11px;color:#78716c;border-top:1px solid #292524}
+.mini{display:block;width:100%;height:150px;object-fit:cover;border-bottom:1px solid #292524}
 h2{font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:#78716c;font-weight:700;margin:0 0 14px}
 .grid{display:grid;gap:10px}
-@media(min-width:640px){.grid.two{grid-template-columns:1fr 1fr}}
+@media(min-width:640px){.grid.two{grid-template-columns:1fr 1fr}.grid.three{grid-template-columns:1fr 1fr 1fr}}
 .card{border:1px solid #292524;border-radius:8px;padding:14px 16px;text-decoration:none;background:#171412;display:block}
 .card:hover{border-color:#f59e0b88}
-.card b{display:block;font-size:14px;color:#e7e5e4}
+.card b{display:block;font-size:14px;color:#e7e5e4;margin-top:10px}
 .card span{display:block;font-size:12px;color:#78716c;margin-top:3px}
+.cam{color:#f87171;font-style:normal;font-size:11px}
 .tutte{font-size:12px;color:#a8a29e;text-decoration:none;border-bottom:1px solid #44403c}
 .tutte:hover{color:#fbbf24}
 footer{border-top:1px solid #292524;padding:26px 0;font-size:11px;color:#78716c}
 footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 `;
 
-function page({ title, desc, canonical, body }) {
+function page({ title, desc, canonical, body, ogImage }) {
   return `<!doctype html><html lang="it"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
@@ -57,7 +64,7 @@ function page({ title, desc, canonical, body }) {
 <link rel="canonical" href="${canonical}">
 <meta property="og:type" content="article"><meta property="og:site_name" content="Zer0lab">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
-<meta property="og:url" content="${canonical}"><meta property="og:image" content="${SITE}/og.jpg">
+<meta property="og:url" content="${canonical}"><meta property="og:image" content="${ogImage ?? SITE + '/og.jpg'}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg">
 <style>${CSS}</style>
@@ -90,6 +97,10 @@ for (const e of effetti) {
   <span class="chip">Zer0lab Vol.1</span>
 </div>
 <p class="lead">${esc(e.breve)}</p>
+<figure class="confronto">
+  <figure><img src="/effetti/img/${e.id}-originale.jpg" alt="Foto originale, prima dell'effetto" width="640" height="640" loading="eager"><figcaption>originale</figcaption></figure>
+  <figure><img src="/effetti/img/${e.id}.jpg" alt="${esc(e.nome)}: ${esc(e.breve)}" width="640" height="640" loading="eager"><figcaption>con ${esc(e.nome)}</figcaption></figure>
+</figure>
 <div class="body"><p>${esc(e.lunga)}</p>
 <p>È uno dei venti effetti di Zer0lab Vol.1: si applica come livello non distruttivo, si può
 spegnere, riordinare e fondere con gli altri, e si esporta a piena risoluzione (fino a 4096 px).
@@ -108,6 +119,7 @@ ${altri.map((x) => `<a class="card" href="/effetti/${x.id}/"><b>${esc(x.nome)}</
     desc: e.breve.slice(0, 155),
     canonical: url,
     body,
+    ogImage: `${SITE}/effetti/img/${e.id}.jpg`,
   }));
 }
 
@@ -115,8 +127,8 @@ ${altri.map((x) => `<a class="card" href="/effetti/${x.id}/"><b>${esc(x.nome)}</
 {
   const gruppi = [...byCat.entries()].map(([cat, list]) => `
 <h2>${esc(cat)}</h2>
-<div class="grid two">
-${list.map((e) => `<a class="card" href="/effetti/${e.id}/"><b>${esc(e.nome)}${e.camera_oscura ? ' <span style="color:#f87171">●</span>' : ''}</b><span>${esc(e.breve)}</span></a>`).join('\n')}
+<div class="grid three">
+${list.map((e) => `<a class="card" href="/effetti/${e.id}/"><img class="mini" src="/effetti/img/${e.id}.jpg" alt="${esc(e.nome)}: ${esc(e.breve)}" loading="lazy" width="640" height="640"><b>${esc(e.nome)}${e.camera_oscura ? ' <i class="cam">●</i>' : ''}</b><span>${esc(e.breve)}</span></a>`).join('\n')}
 </div>`).join('\n<div class="rule"></div>\n');
   const dir = path.join(DIST, 'effetti');
   fs.mkdirSync(dir, { recursive: true });
