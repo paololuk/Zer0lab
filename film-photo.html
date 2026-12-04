@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><title>Zer0lab — film su foto</title>
+<style>
+  body{background:#0c0a09;color:#e7e5e4;font:13px ui-monospace,Menlo,monospace;padding:12px}
+  h2{color:#f59e0b;margin:0 0 6px} #out{color:#a8a29e;margin:6px 0 12px}
+  #sheet{display:flex;gap:12px;flex-wrap:wrap}
+  .panel{border:1px solid #292524;padding:6px;background:#111}
+  .panel canvas{display:block;max-width:380px;height:auto}
+  .cap{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;font-size:11px}
+  .cap span{color:#78716c}
+</style></head>
+<body>
+  <h2>film-photo — halation su foto, tre backend</h2>
+  <div id="out">avvio…</div>
+  <div id="sheet"></div>
+  <script type="module">
+    import('/src/film-photo.ts?t=' + Date.now()).catch((e) => {
+      document.getElementById('out').textContent = 'errore import: ' + e;
+    });
+  </script>
+</body></html>
